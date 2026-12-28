@@ -1,37 +1,3 @@
-// Colours come from the stylesheet, so the plots follow light and dark
-const C = {};
-const THEME_KEY = 'bradwave-theme'; // shared with bradwave.github.io
-const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
-function readColours() {
-    const css = getComputedStyle(document.documentElement);
-    for (const name of ['bg', 'border', 'muted', 'ink', 'accent', 'second']) C[name] = css.getPropertyValue('--' + name).trim();
-}
-
-function fade(hex, alpha) {
-    const n = parseInt(hex.slice(1), 16);
-    return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-}
-
-function isDark() {
-    const chosen = document.documentElement.dataset.theme;
-    return chosen ? chosen === 'dark' : darkQuery.matches;
-}
-
-function applyTheme() {
-    document.getElementById('theme-icon').setAttribute('href', isDark() ? '#i-sun' : '#i-moon');
-    readColours();
-    renderComponentsUI();
-}
-
-function controlsIcon(btn) {
-    const open = !document.body.classList.contains('sidebar-collapsed');
-    btn.setAttribute('aria-expanded', open);
-    btn.title = open ? 'Hide controls' : 'Show controls';
-    btn.setAttribute('aria-label', btn.title);
-}
-
-
 // ... (SignalComponent class same as before)
 class SignalComponent {
     constructor(freq, amp, startTime = 0, envelopeType = 'gaussian') {
@@ -145,7 +111,6 @@ let lastSignalData = [];
 
 const STORAGE_KEY = 'ftwinding_state_v8';
 // The page still works where the browser blocks saving
-const store = (() => { try { localStorage.getItem(STORAGE_KEY); return localStorage; } catch (e) { return { getItem: () => null, setItem() {}, removeItem() {} }; } })();
 
 function init() {
     loadState();
@@ -190,10 +155,7 @@ function syncGlobalControls() {
         document.body.classList.remove('sidebar-collapsed');
     }
 
-    const sbBtn = document.getElementById('toggle-sidebar-btn');
-    if (sbBtn) {
-        controlsIcon(sbBtn);
-    }
+    controlsIcon();
 
     if (state.ampMultiplier !== undefined) {
         const el = document.getElementById('global-amp-slider');
@@ -206,8 +168,7 @@ function syncGlobalControls() {
 window.toggleSidebar = () => {
     document.body.classList.toggle('sidebar-collapsed');
     state.isSidebarCollapsed = document.body.classList.contains('sidebar-collapsed');
-    const btn = document.getElementById('toggle-sidebar-btn');
-    controlsIcon(btn);
+    controlsIcon();
     saveState();
     // Resize plots
     setTimeout(() => {
@@ -1076,43 +1037,7 @@ function renderComponentsUI() {
     state.components.forEach((comp, index) => {
         const el = document.createElement('div');
         el.className = 'component-row';
-        const pf = (Math.PI / 16);
-        el.innerHTML = `
-            <div class="component-head">
-                <span>${comp.isChirp ? 'Chirp' : 'Wave'} ${index + 1}</span>
-                <button type="button" class="icon-btn" aria-label="${comp.collapsed ? 'Expand' : 'Collapse'}" onclick="window.toggleCollapse('${comp.id}')">
-                    <svg class="ic ${comp.collapsed ? '' : 'flip'}"><use href="#i-down"></use></svg>
-                </button>
-                <button type="button" class="icon-btn" aria-label="Remove" onclick="removeComponent(${index})">
-                    <svg class="ic"><use href="#i-close"></use></svg>
-                </button>
-            </div>
-            <canvas class="wave-prev" id="${comp.collapsed ? 'col-prev' : 'exp-col-prev'}-${comp.id}"></canvas>
-            ${comp.collapsed ? '' : `
-                ${comp.isChirp ? `
-                    ${componentSlider(comp, 'from', 'fs-val', 'freqStart', comp.freqStart, `${comp.freqStart} Hz`, 0.5, 50, 0.5)}
-                    ${componentSlider(comp, 'to', 'fe-val', 'freqEnd', comp.freqEnd, `${comp.freqEnd} Hz`, 0.5, 50, 0.5)}
-                ` : `
-                    ${choiceRow('shape', 'setWaveType', comp.id, comp.waveType || 'sine', { sine: 'Sine', square: 'Square', triangle: 'Tri', sawtooth: 'Saw' })}
-                    ${componentSlider(comp, 'frequency', 'f-val', 'freq', comp.freq, `${comp.freq} Hz`, 0.5, 50, 0.5)}
-                `}
-                ${componentSlider(comp, 'amplitude', 'a-val', 'amp', comp.amp, comp.amp, 0, 2, 0.1)}
-                ${componentSlider(comp, 'phase', 'p-val', 'phase', comp.phase || 0, `${(comp.phase || 0).toFixed(2)} rad`, 0, (2 * Math.PI).toFixed(4), pf.toFixed(4))}
-                <canvas class="in-column cycle-prev" id="preview-${comp.id}"></canvas>
-                <div class="row">
-                    <span>time</span>
-                    <div class="double-slider-wrapper">
-                        <div class="double-slider-track"></div>
-                        <div class="double-slider-fill" style="left: ${(comp.startTime / 5.0) * 100}%; width: ${((comp.endTime - comp.startTime) / 5.0) * 100}%"></div>
-                        <input type="range" class="double-slider-input" aria-label="Start time" min="0" max="5" step="0.1" value="${comp.startTime}" oninput="updateTimeConstraint('${comp.id}', 'start', this.value)">
-                        <input type="range" class="double-slider-input" aria-label="End time" min="0" max="5" step="0.1" value="${comp.endTime}" oninput="updateTimeConstraint('${comp.id}', 'end', this.value)">
-                    </div>
-                    <span class="val" id="time-label-${comp.id}">${comp.startTime.toFixed(1)}–${comp.endTime.toFixed(1)} s</span>
-                </div>
-                ${choiceRow('envelope', 'setEnvelopeType', comp.id, comp.envelopeType, { gaussian: 'Gauss', adsr: 'ADSR', hann: 'Hann', square: 'Square' })}
-                <canvas class="in-column envelope-preview" id="env-prev-${comp.id}"></canvas>
-                ${getEnvelopeControls(comp)}
-            `}`;
+        el.innerHTML = componentHTML(comp, index);
         elements.componentsContainer.appendChild(el);
         if (comp.collapsed) {
              drawCollapsedPreview(document.getElementById(`col-prev-${comp.id}`), comp);
@@ -1189,25 +1114,6 @@ function drawCollapsedPreview(canvas, comp) {
         else ctx.lineTo(i, y);
     }
     ctx.stroke();
-}
-
-// Rows of the controls panel: label, control, value
-function componentSlider(comp, label, valueId, prop, value, text, min, max, step) {
-    return `<label class="row"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${value}" oninput="updateComponent('${comp.id}', '${prop}', this.value)"><span class="val" id="${valueId}-${comp.id}">${text}</span></label>`;
-}
-
-function choiceRow(label, handler, id, current, options) {
-    const buttons = Object.entries(options).map(([key, text]) =>
-        `<button type="button" class="btn" aria-pressed="${key === current}" onclick="${handler}('${id}', '${key}')">${text}</button>`).join('');
-    return `<div class="row"><span>${label}</span><div class="choice">${buttons}</div></div>`;
-}
-
-function getEnvelopeControls(comp) {
-    const params = comp.envelopeParams[comp.envelopeType];
-    const row = (label, key, min, max) => `<label class="row"><span>${label}</span><input type="range" min="${min}" max="${max}" step="0.01" value="${params[key]}" oninput="this.nextElementSibling.textContent = Number(this.value).toFixed(2); updateEnvParam('${comp.id}', '${comp.envelopeType}', '${key}', this.value)"><span class="val">${Number(params[key]).toFixed(2)}</span></label>`;
-    if (comp.envelopeType === 'gaussian') return row('centre', 'center', 0, 1) + row('width', 'width', 0.05, 0.5);
-    if (comp.envelopeType === 'adsr') return row('attack', 'a', 0, 1) + row('decay', 'd', 0, 1) + row('sustain', 's', 0, 1) + row('release', 'r', 0, 1);
-    return '';
 }
 
 function drawComponentPreview(canvas, comp) {
@@ -1462,43 +1368,6 @@ function drawSpline(ctx, pts, useSmoothing, limit) {
     }
     // Connect to last point
     ctx.lineTo(pts[len - 1].x, pts[len - 1].y);
-}
-
-function drawAxis(ctx, w, h, xRange, yRange, suffixX, suffixY) {
-    ctx.strokeStyle = C.border;
-    ctx.lineWidth = 1;
-    ctx.font = '11px "Space Mono", monospace';
-    ctx.fillStyle = C.muted;
-
-    // X-Axis
-    for (let i = 0; i <= 5; i++) {
-        const t = i / 5;
-        const x = t * w;
-        if (x < 2 || x > w - 2) continue;
-
-        ctx.beginPath();
-        ctx.moveTo(x, h);
-        ctx.lineTo(x, h - 5);
-        ctx.stroke();
-
-        const val = xRange[0] + t * (xRange[1] - xRange[0]);
-        const text = val.toFixed(1) + (suffixX || '');
-        const tw = ctx.measureText(text).width;
-        ctx.fillText(text, Math.min(w - tw - 2, Math.max(2, x - tw / 2)), h - 6);
-    }
-
-    // Y-Axis
-    const span = yRange[1] - yRange[0];
-    const step = span > 12 ? 5 : span > 6 ? 2 : span > 3 ? 1 : 0.5;
-    for (let v = Math.ceil(yRange[0] / step) * step; v <= yRange[1]; v += step) {
-        const y = h - ((v - yRange[0]) / span) * h;
-        if (y < 14 || y > h - 18) continue;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(5, y);
-        ctx.stroke();
-        ctx.fillText((Math.abs(v) < 1e-9 ? '0' : v.toFixed(step < 1 ? 1 : 0)) + (suffixY || ''), 8, y - 4);
-    }
 }
 
 function animate() {
@@ -2551,19 +2420,10 @@ window.importComponents = (input) => {
     input.value = ''; 
 };
 
-readColours();
 init();
-applyTheme();
+onTheme = renderComponentsUI;
 elements.timeInfo.innerText = `t = ${state.selectedTime.toFixed(2)} s`;
 elements.plotInfo.innerText = `f = ${state.selectedFrequency.toFixed(2)} Hz`;
-
-document.getElementById('theme-toggle').addEventListener('click', () => {
-    const theme = isDark() ? 'light' : 'dark';
-    document.documentElement.dataset.theme = theme;
-    store.setItem(THEME_KEY, theme);
-    applyTheme();
-});
-darkQuery.addEventListener('change', applyTheme);
 
 const legend = document.getElementById('legend');
 legend.hidden = !state.showReIm;

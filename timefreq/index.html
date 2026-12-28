@@ -4,305 +4,204 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Time-Frequency Analysis</title>
+    <meta name="description" content="See how the frequencies of a signal change over time, with Gabor, wavelet, Wigner-Ville and chirplet transforms.">
+    <title>Time-Frequency</title>
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap"
-        rel="stylesheet">
-    <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+    <link rel="stylesheet" href="../shared/style.css">
     <link rel="stylesheet" href="css/style.css">
 </head>
 
 <body>
+    <script src="../shared/ui.js"></script>
+
+    <header class="topbar">
+        <button type="button" id="toggle-sidebar-btn" class="icon-btn" onclick="toggleSidebar()" title="Hide controls"
+            aria-label="Hide controls" aria-controls="main-sidebar" aria-expanded="true"><svg class="ic"><use href="#i-panel"></use></svg></button>
+        <svg class="logo"><use href="#logo-timefreq"></use></svg>
+        <h1>Time-Frequency</h1>
+        <nav><a href="https://bradwave.github.io/">bradwave.github.io</a> / <a href="../">fourier-tools</a></nav>
+        <button type="button" id="theme-toggle" class="icon-btn" onclick="toggleTheme()" title="Switch light and dark"
+            aria-label="Switch light and dark"><svg class="ic moon"><use href="#i-moon"></use></svg><svg class="ic sun"><use href="#i-sun"></use></svg></button>
+    </header>
+
     <div class="app-container">
-        <!-- Sidebar Toggle Button -->
-        <button id="toggle-sidebar-btn" onclick="toggleSidebar()" title="Toggle Sidebar">
-            <span class="material-symbols-outlined">chevron_left</span>
-        </button>
-
-        <!-- Sidebar Controls -->
+        <!-- Controls -->
         <aside class="sidebar" id="main-sidebar">
-            <header>
-                <h1>TIME-FREQUENCY</h1>
-                <p>STFT & Gabor Transform</p>
-            </header>
-
-            <!-- Signal Components (Collapsible) -->
-            <div class="section-header-collapsible" data-target="components-wrapper">
-                <div class="section-title section-title-clean">Signal Components</div>
-                <span class="material-symbols-outlined dropdown-icon">expand_more</span>
-            </div>
-
-            <div id="components-wrapper" class="collapsible-content expanded">
-                <div class="collapsible-inner">
-                    <div id="components-container">
-                        <!-- Components injected here -->
-                    </div>
-                    <div style="display: flex; gap: 8px; margin-top: 8px;">
-                        <button id="add-component-btn" class="action-button" style="flex: 1;">
-                            <span class="material-symbols-outlined">add</span> WAVE
-                        </button>
-                        <button id="add-chirp-btn" class="action-button" style="flex: 1; margin-top: 0;">
-                            <span class="material-symbols-outlined">add</span> CHIRP
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- TRANSFORMS SECTION (Collapsible) -->
-            <div class="section-header-collapsible" data-target="transform-wrapper">
-                <div class="section-title section-title-clean">Transform Settings</div>
-                <span class="material-symbols-outlined dropdown-icon">expand_more</span>
-            </div>
-
-            <div id="transform-wrapper" class="collapsible-content expanded">
-                <div class="collapsible-inner">
-                    <div class="control-group">
-                        <div class="control-label">Transform Type</div>
-                        <div class="component-slider-wrapper">
-                            <select id="transform-type-select" class="dropdown-select"
-                                onchange="setTransformType(this.value)"
-                                style="width:100%; padding: 8px; border-radius: 6px; border: 1px solid #ccc; font-family: inherit;">
-                                <option value="gabor">Gabor (STFT)</option>
-                                <option value="double_gabor">Double Gabor</option>
-                                <option value="wavelet">Wavelet (Approximated)</option>
-                                <option value="wigner">Wigner-Ville</option>
-                                <option value="chirplet">Chirplet</option>
-                            </select>
-                        </div>
-                        <div class="control-description" id="transform-desc">
-                            Standard STFT. Fixed window size.
-                        </div>
-                    </div>
-
-                    <!-- Dynamic Transform Settings -->
-                    <div id="transform-settings-container"></div>
-
-                    <div class="divider-dashed"></div>
-
-                    <!-- Resolution Controls moved here inside Transform -->
-                    <div class="control-group">
-                        <div class="control-label">Time Resolution (Steps)</div>
-                        <div class="component-slider-wrapper">
-                            <input type="range" class="compact-range" id="stft-time-res-slider" min="100" max="800"
-                                step="50" value="400">
-                        </div>
-                        <div id="stft-time-res-display" class="component-value">400</div>
-                    </div>
-
-                    <div class="control-group">
-                        <div class="control-label">Freq Resolution (FFT Size)</div>
-                        <div class="segmented-control" style="margin-bottom: 0;">
-                            <div class="segmented-option" onclick="setFFTSize(256)" id="fft-256">256</div>
-                            <div class="segmented-option active" onclick="setFFTSize(512)" id="fft-512">512</div>
-                            <div class="segmented-option" onclick="setFFTSize(1024)" id="fft-1024">1024</div>
-                            <div class="segmented-option" onclick="setFFTSize(2048)" id="fft-2048">2048</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Audio Settings (Collapsible) -->
-            <div class="section-header-collapsible" data-target="audio-wrapper">
-                <div class="section-title section-title-clean">Audio Settings</div>
-                <span class="material-symbols-outlined dropdown-icon">expand_more</span>
-            </div>
-
-            <div id="audio-wrapper" class="collapsible-content expanded">
-                <div class="collapsible-inner">
-                    <div class="control-group">
-                        <div class="control-label">Freq Multiplier (x<span id="audio-mult-display">50</span>)</div>
-                        <input type="range" id="audio-mult-slider" min="10" max="200" value="50" step="10">
-                        <div class="control-description">
-                            Multiplies simulation frequency to make it audible.
-                        </div>
-                    </div>
-                    <!-- Master Volume -->
-                    <div class="control-group">
-                        <div class="control-label">Master Volume (<span id="master-vol-display">0.5</span>)</div>
-                        <input type="range" id="master-vol-slider" min="0" max="1" value="0.5" step="0.05">
-                    </div>
-                </div>
-            </div>
-
-            <!-- Visualization (Collapsible) -->
-            <div class="section-header-collapsible" data-target="visualization-wrapper">
-                <div class="section-title section-title-clean">Visualization</div>
-                <span class="material-symbols-outlined dropdown-icon">expand_more</span>
-            </div>
-
-            <div id="visualization-wrapper" class="collapsible-content expanded">
-                <div class="collapsible-inner">
-
-                    <div class="control-group">
-                        <div class="control-label">Global amp multiplier (x<span id="global-amp-display">1.0</span>)
-                        </div>
-                        <input type="range" id="global-amp-slider" min="0" max="5" value="1" step="0.1">
-                    </div>
-
-                    <!-- Ranges -->
-                    <div class="control-group control-group-spaced">
-                        <div class="control-label" id="display-segment-label">Displayed time (0.00s - 5.00s)</div>
-                        <div class="double-slider-wrapper" id="display-segment-slider">
-                            <div class="double-slider-track"></div>
-                            <div class="double-slider-fill" id="display-segment-fill" style="left: 0%; width: 100%;">
-                            </div>
-                            <input type="range" class="double-slider-input" id="display-start-input" min="0" max="5"
-                                step="0.01" value="0" oninput="updateDisplaySegment('start', this.value)">
-                            <input type="range" class="double-slider-input" id="display-end-input" min="0" max="5"
-                                step="0.01" value="5" oninput="updateDisplaySegment('end', this.value)">
-                        </div>
-                    </div>
-
-                    <div class="control-group control-group-spaced">
-                        <div class="control-label" id="freq-segment-label">Displayed frequencies (0.0Hz - Auto)</div>
-                        <div class="double-slider-wrapper" id="freq-segment-slider">
-                            <div class="double-slider-track"></div>
-                            <div class="double-slider-fill" id="freq-segment-fill" style="left: 0%; width: 100%;">
-                            </div>
-                            <input type="range" class="double-slider-input" id="freq-start-input" min="0" max="100"
-                                step="1" value="0" oninput="updateFreqSegment('start', this.value)">
-                            <input type="range" class="double-slider-input" id="freq-end-input" min="0" max="100"
-                                step="1" value="0" oninput="updateFreqSegment('end', this.value)">
-                        </div>
-                    </div>
-
-                    <!-- Display Toggles -->
-                    <div class="control-group control-group-row">
-                        <div class="control-label">Show Grid & Axis</div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="axis-toggle" checked>
-                            <span class="slider"></span>
-                        </label>
-                    </div>
-
-                    <div class="control-group control-group-row">
-                        <div class="control-label">Show real/imag components</div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="reim-toggle">
-                            <span class="slider"></span>
-                        </label>
-                    </div>
-
-                    <!-- Advanced -->
-                    <div class="control-group sec-margin-top">
-                        <div class="control-label">Transform resolution (bins)</div>
-                        <input type="range" id="fft-sampling-slider" min="1" max="3" value="2" step="1">
-                        <div class="control-description">
-                            Increase for finer frequency detail.
-                        </div>
-                    </div>
-
-                    <div class="control-group control-group-row">
-                        <div class="control-label">Transform smoothing</div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="fft-smoothing-toggle" checked>
-                            <span class="slider"></span>
-                        </label>
-                    </div>
-                </div>
-            </div>
-
-            <div class="spacer-flex"></div>
-
-            <!-- Import / Export (Collapsible) -->
-            <div class="section-header-collapsible" data-target="io-wrapper">
-                <div class="section-title section-title-clean">Import / Export Signal</div>
-                <span class="material-symbols-outlined dropdown-icon">expand_more</span>
-            </div>
-
-            <div id="io-wrapper" class="collapsible-content expanded">
-                <div class="collapsible-inner">
-                    <button class="secondary btn-full-width" onclick="exportComponents()">
-                        <span class="material-symbols-outlined">download</span> EXPORT
-                    </button>
-                    <button class="secondary btn-full-width" style="margin-top: 8px;" onclick="triggerImport()">
-                        <span class="material-symbols-outlined">upload</span> IMPORT
-                    </button>
-                    <input type="file" id="import-file" style="display: none;" accept=".json"
-                        onchange="importComponents(this)">
-                </div>
-            </div>
-
-            <!-- About / Info (Collapsible) -->
-            <div class="section-header-collapsible sec-margin-top" data-target="about-wrapper">
-                <div class="section-title section-title-clean">About Time-Frequency</div>
-                <span class="material-symbols-outlined dropdown-icon collapsed">expand_more</span>
-            </div>
-
-            <div id="about-wrapper" class="collapsible-content">
-                <div class="collapsible-inner">
-                    <p class="about-text">
-                        This tool visualizes the <strong>Time-Frequency</strong> characteristics of a signal using the
-                        <strong>Short-Time Fourier Transform (STFT)</strong>.
-                        <br><br>
-                        Unlike the standard Fourier Transform which shows global frequency content, the STFT breaks the
-                        signal into small time windows to show how frequencies change over time.
-                        <br><br>
-                        <strong>Spectrogram (Bottom):</strong> A heat map where the horizontal axis is Time, the
-                        vertical axis is Frequency, and color intensity represents Magnitude.
-                        <br><br>
-                        <strong>Window Functions:</strong>
-                        <br>
-                        • <strong>Gaussian:</strong> Smooth standard deviation, minimizes spectral leakage.
-                        <br>
-                        • <strong>Square:</strong> Sharp cutoff, good time resolution but causes spectral leakage
-                        (ringing).
-                        <br><br>
-                        <strong>Uncertainty Principle:</strong>
-                        <br>
-                        • <strong>Wide Window:</strong> Better Frequency resolution, worse Time resolution.
-                        <br>
-                        • <strong>Narrow Window:</strong> Better Time resolution, worse Frequency resolution.
-                    </p>
-                </div>
-            </div>
-
-            <div class="divider-solid">
-                <button id="reset-btn" class="secondary btn-full-width">
-                    <span class="material-symbols-outlined">restart_alt</span> RESET APP
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="components-wrapper">
+                    <h2>Components</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
                 </button>
-                <button id="hard-reload-btn" class="secondary btn-full-width" style="margin-top: 5px;">
-                    <span class="material-symbols-outlined">cleaning_services</span> RELOAD & CLEAN BUFFERS
+                <div id="components-wrapper" class="collapsible-content expanded">
+                    <div id="components-container"></div>
+                    <div class="box-body buttons">
+                        <button type="button" class="btn" id="add-component-btn"><svg class="ic"><use href="#i-plus"></use></svg>Wave</button>
+                        <button type="button" class="btn" id="add-chirp-btn"><svg class="ic"><use href="#i-plus"></use></svg>Chirp</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="transform-wrapper">
+                    <h2>Transform</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
                 </button>
-            </div>
+                <div id="transform-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <div class="row">
+                            <label for="transform-type-select">type</label>
+                            <div class="select">
+                                <select id="transform-type-select" onchange="setTransformType(this.value)">
+                                    <option value="gabor">Gabor (STFT)</option>
+                                    <option value="double_gabor">Double Gabor</option>
+                                    <option value="wavelet">Wavelet (approximated)</option>
+                                    <option value="wigner">Wigner-Ville</option>
+                                    <option value="chirplet">Chirplet</option>
+                                </select>
+                                <svg class="ic"><use href="#i-down"></use></svg>
+                            </div>
+                        </div>
+                        <p class="hint" id="transform-desc"></p>
+                        <div id="transform-settings-container"></div>
+                        <label class="row" title="More steps, finer times">
+                            <span>time steps</span>
+                            <input type="range" id="stft-time-res-slider" min="100" max="800" value="400" step="50">
+                            <span class="val"><span id="stft-time-res-display">400</span></span>
+                        </label>
+                        <div class="row" title="Size of the FFT: more bins, finer frequencies">
+                            <span>bins</span>
+                            <div class="choice">
+                                <button type="button" class="btn" id="fft-256" aria-pressed="false" onclick="setFFTSize(256)">256</button>
+                                <button type="button" class="btn" id="fft-512" aria-pressed="true" onclick="setFFTSize(512)">512</button>
+                                <button type="button" class="btn" id="fft-1024" aria-pressed="false" onclick="setFFTSize(1024)">1024</button>
+                                <button type="button" class="btn" id="fft-2048" aria-pressed="false" onclick="setFFTSize(2048)">2048</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="visualization-wrapper">
+                    <h2>View</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="visualization-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <div class="row">
+                            <span>time</span>
+                            <div class="double-slider-wrapper" id="display-segment-slider">
+                                <div class="double-slider-track"></div>
+                                <div class="double-slider-fill" id="display-segment-fill"></div>
+                                <input type="range" class="double-slider-input" id="display-start-input" aria-label="Show from time" min="0" max="5" step="0.01" value="0" oninput="updateDisplaySegment('start', this.value)">
+                                <input type="range" class="double-slider-input" id="display-end-input" aria-label="Show up to time" min="0" max="5" step="0.01" value="5" oninput="updateDisplaySegment('end', this.value)">
+                            </div>
+                            <span class="val" id="display-segment-label"></span>
+                        </div>
+                        <div class="row">
+                            <span>frequency</span>
+                            <div class="double-slider-wrapper" id="freq-segment-slider">
+                                <div class="double-slider-track"></div>
+                                <div class="double-slider-fill" id="freq-segment-fill"></div>
+                                <input type="range" class="double-slider-input" id="freq-start-input" aria-label="Show from frequency" min="0" max="100" step="1" value="0" oninput="updateFreqSegment('start', this.value)">
+                                <input type="range" class="double-slider-input" id="freq-end-input" aria-label="Show up to frequency" min="0" max="100" step="1" value="0" oninput="updateFreqSegment('end', this.value)">
+                            </div>
+                            <span class="val" id="freq-segment-label"></span>
+                        </div>
+                        <label class="row" title="Changes the plots, not the sound">
+                            <span>amplitude</span>
+                            <input type="range" id="global-amp-slider" min="0" max="5" value="1" step="0.1">
+                            <span class="val">×<span id="global-amp-display">1.0</span></span>
+                        </label>
+                        <label class="row" title="Of the magnitude plot. High values may slow the page down">
+                            <span>resolution</span>
+                            <input type="range" id="fft-sampling-slider" min="1" max="3" value="2" step="1">
+                        </label>
+                        <div class="checks">
+                            <label><input type="checkbox" id="axis-toggle" checked>grid and axes</label>
+                            <label><input type="checkbox" id="fft-smoothing-toggle" checked>smooth curves</label>
+                            <label><input type="checkbox" id="reim-toggle">Re, Im parts</label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="audio-wrapper">
+                    <h2>Sound</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="audio-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <label class="row" title="Makes the frequencies high enough to hear">
+                            <span>frequency</span>
+                            <input type="range" id="audio-mult-slider" min="10" max="200" value="50" step="10">
+                            <span class="val">×<span id="audio-mult-display">50</span></span>
+                        </label>
+                        <label class="row">
+                            <span>volume</span>
+                            <input type="range" id="master-vol-slider" min="0" max="1" value="0.5" step="0.05">
+                            <span class="val"><span id="master-vol-display">0.5</span></span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="io-wrapper">
+                    <h2>File</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="io-wrapper" class="collapsible-content expanded">
+                    <div class="box-body buttons">
+                        <button type="button" class="btn" onclick="exportComponents()">Export</button>
+                        <button type="button" class="btn" onclick="triggerImport()">Import</button>
+                        <button type="button" class="btn" id="reset-btn">Reset</button>
+                        <button type="button" class="btn" id="hard-reload-btn" title="Resets the app and frees its memory">Reload and clean</button>
+                        <input type="file" id="import-file" hidden accept=".json" onchange="importComponents(this)">
+                    </div>
+                </div>
+            </section>
+
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="about-wrapper">
+                    <h2>About</h2><svg class="ic dropdown-icon collapsed"><use href="#i-down"></use></svg>
+                </button>
+                <div id="about-wrapper" class="collapsible-content">
+                    <div class="box-body about">
+                        <p>The <b>Fourier transform</b> says which frequencies a signal contains, but not when. The <b>short-time Fourier transform</b> cuts the signal into small windows and transforms each one.</p>
+                        <p>In the <b>spectrogram</b> time runs left to right and frequency bottom to top. The stronger the colour, the larger the magnitude.</p>
+                        <p>A <b>Gaussian</b> window is smooth and leaks little between frequencies. A <b>square</b> one cuts sharply, which is good for time but causes ringing.</p>
+                        <p><b>Uncertainty principle</b>: a wide window is precise in frequency and vague in time, a narrow one the other way round.</p>
+                        <p><kbd>ctrl</kbd> + scroll zooms the first two plots, <kbd>ctrl</kbd> + drag moves them</p>
+                    </div>
+                </div>
+            </section>
+
         </aside>
 
-        <!-- Main Plot Area -->
+        <!-- Plots -->
         <main class="plots-wrapper">
-            <!-- Top: Original Signal -->
-            <div class="plot-container" id="signal-plot-container" style="flex: 1;">
-                <div class="plot-label">SIGNAL (TIME DOMAIN)</div>
-                <div class="plot-controls">
-                    <div class="time-label-control" id="time-info">Time: 0.50s</div>
-                    <button class="icon-btn" onclick="toggleAudio()" id="btn-play-signal" title="Play signal">
-                        <span class="material-symbols-outlined">play_arrow</span>
-                    </button>
+            <section class="box plot-container" id="signal-plot-container">
+                <div class="box-head">
+                    <h2>Signal</h2><span class="kind">time</span>
+                    <span class="readout" id="time-info"></span>
+                    <button type="button" class="icon-btn" id="btn-play-signal" onclick="toggleAudio()" title="Play or stop the signal" aria-label="Play or stop the signal"><svg class="ic"><use href="#i-play"></use></svg></button>
                 </div>
-                <canvas id="signal-canvas"></canvas>
-            </div>
+                <div class="plot-body"><canvas id="signal-canvas"></canvas></div>
+            </section>
 
-            <!-- Middle: Global FFT Magnitude -->
-            <div class="plot-container" id="mag-plot-container" style="flex: 1;">
-                <div class="plot-label">GLOBAL FFT MAGNITUDE |F(w)|</div>
-                <div class="plot-info-overlay" id="freq-info">Freq: 0.0 Hz</div>
-                <canvas id="abs-transform-canvas"></canvas>
-            </div>
-
-            <!-- Bottom: Spectrogram -->
-            <div class="plot-container" id="spectrogram-container" style="flex: 1.5; position: relative;">
-                <div class="plot-label">SPECTROGRAM (STFT)</div>
-                <div class="plot-controls">
-                    <!-- Future Controls -->
+            <section class="box plot-container" id="mag-plot-container">
+                <div class="box-head">
+                    <h2>Magnitude</h2><span class="kind">|F(ω)|</span>
+                    <span class="legend" id="legend" hidden><span class="re">Re</span><span class="im">Im</span></span>
+                    <span class="readout freq" id="freq-info"></span>
                 </div>
-                <!-- Canvas for drawing spectrogram -->
-                <canvas id="spectrogram-canvas"></canvas>
-                <!-- Transparent overlay for mouse interaction/grid if needed -->
-                <div id="spectrogram-overlay"
-                    style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none;"></div>
-            </div>
+                <div class="plot-body"><canvas id="abs-transform-canvas"></canvas></div>
+            </section>
+
+            <section class="box plot-container" id="spectrogram-container">
+                <div class="box-head">
+                    <h2>Spectrogram</h2><span class="kind">time and frequency</span>
+                </div>
+                <div class="plot-body"><canvas id="spectrogram-canvas"></canvas></div>
+            </section>
+
         </main>
     </div>
 

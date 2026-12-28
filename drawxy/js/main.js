@@ -306,12 +306,10 @@ setupCopy('copy-phi-full', 'phi-output', 'full');
 
 function setMode(mode) {
     state.mode = mode;
-    document.getElementById('mode-draw').classList.toggle('active', mode === 'draw');
-    document.getElementById('mode-select').classList.toggle('active', mode === 'select');
-    document.getElementById('mode-erase').classList.toggle('active', mode === 'erase');
+    for (const m of ['draw', 'select', 'erase']) press('mode-' + m, m === mode);
 
     if (canvas) {
-        wrapper.className = 'canvas-wrapper mode-' + mode;
+        wrapper.dataset.mode = mode;
     }
 
     if (mode === 'draw' || mode === 'erase') {
@@ -331,7 +329,7 @@ function setMode(mode) {
 }
 
 // Load State from LocalStorage
-const saved = localStorage.getItem('drawingApp_v1');
+const saved = store.getItem('drawingApp_v1');
 if (saved) {
     try {
         const parsed = JSON.parse(saved);
@@ -364,6 +362,11 @@ if (saved) {
         if (state.dftDecimals !== undefined) document.getElementById('dft-decimals-input').value = state.dftDecimals;
         if (state.coordDecimals !== undefined) document.getElementById('coord-decimals-input').value = state.coordDecimals;
 
+        cartesianCheck.checked = !!state.cartesian;
+        showApproxCheck.checked = !!state.showApprox;
+        showFourierCheck.checked = !!state.showFourier;
+        linkDnCheck.checked = !!state.linkDn;
+
         // Options
         if (parsed.options) {
             gridCheck.checked = parsed.options.grid;
@@ -395,7 +398,7 @@ function saveState() {
         }
     };
     try {
-        localStorage.setItem('drawingApp_v1', JSON.stringify(payload));
+        store.setItem('drawingApp_v1', JSON.stringify(payload));
     } catch (e) {
         console.warn("Storage Quota Exceeded or Error Saving State", e);
         // Fallback: Try saving without images if quota exceeded?
@@ -407,7 +410,7 @@ function saveState() {
 
 document.getElementById('reset-storage-btn').onclick = () => {
     if (confirm('Are you sure? This will delete all drawings and reset settings.')) {
-        localStorage.removeItem('drawingApp_v1');
+        store.removeItem('drawingApp_v1');
         location.reload();
     }
 };
@@ -461,20 +464,6 @@ function initCanvas() {
     wrapper.appendChild(helper);
     wrapper.appendChild(brushPoint);
     wrapper.appendChild(mouseTarget);
-    wrapper.appendChild(resetViewBtn);
-
-    // Re-append Desktop Hint
-    const hint = document.createElement('div');
-    hint.id = 'desktop-hint';
-    hint.innerHTML = '<span class="material-symbols-outlined" style="vertical-align: middle; font-size: 14px;">mouse</span> Scroll to Zoom • Ctrl+Drag to Pan';
-    wrapper.appendChild(hint);
-
-    // Auto-hide hint after 10s
-    setTimeout(() => {
-        if (document.getElementById('desktop-hint')) {
-            document.getElementById('desktop-hint').style.opacity = '0';
-        }
-    }, 10000);
 
     ctx = canvas.getContext('2d');
 
@@ -558,10 +547,6 @@ function updateViewTransform() {
     // We need to request redraw to apply ctx transform
     redraw();
     updateBrushVisuals(); // Update helpers size/pos
-
-    if (viewState.scale !== 1 || viewState.x !== 0 || viewState.y !== 0) {
-        resetViewBtn.style.display = 'flex';
-    }
 }
 
 let touchStartDist = 0;
@@ -1213,17 +1198,7 @@ function updateBrushVisuals() {
             helper.style.left = cx + 'px';
             helper.style.top = cy + 'px';
 
-            if (state.mode === 'erase') {
-                // Eraser Style
-                helper.style.backgroundColor = eraserFull ? 'rgba(20, 132, 230, 0.4)' : 'rgba(20, 132, 230, 0.1)';
-                helper.style.borderColor = eraserFull ? 'rgba(20, 132, 230, 1.0)' : 'rgba(20, 132, 230, 0.4)';
-                if (brushPoint) brushPoint.style.backgroundColor = eraserFull ? '#1484e6' : 'var(--color-accent)';
-            } else {
-                // Draw Style
-                helper.style.backgroundColor = 'rgba(20, 132, 230, 0.1)';
-                helper.style.borderColor = 'rgba(20, 132, 230, 0.8)';
-                if (brushPoint) brushPoint.style.backgroundColor = 'var(--color-accent)';
-            }
+            helper.style.backgroundColor = fade(C.accent, state.mode === 'erase' && eraserFull ? 0.4 : 0.1);
         }
 
     } else {
@@ -1248,7 +1223,7 @@ function drawCurve(pts, isSelected, size) {
         ctx.closePath();
     }
 
-    ctx.strokeStyle = isSelected ? '#1484e6' : 'black';
+    ctx.strokeStyle = isSelected ? C.accent : C.ink;
     ctx.lineWidth = size;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -1273,11 +1248,11 @@ function redraw() {
 
     // 1. Draw Paper
     ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.1)';
-    ctx.shadowBlur = 20;
-    ctx.shadowOffsetY = 10;
-    ctx.fillStyle = 'white';
+    ctx.fillStyle = C.bg;
     ctx.fillRect(0, 0, state.width, state.height);
+    ctx.strokeStyle = C.muted;
+    ctx.lineWidth = 1 / s;
+    ctx.strokeRect(0, 0, state.width, state.height);
 
     // Draw Reference Images
     referenceImages.forEach(img => {
@@ -1289,13 +1264,13 @@ function redraw() {
         // Draw Selection Box if selected
         if (img.id === selectedImageId) {
             ctx.globalAlpha = 1.0;
-            ctx.strokeStyle = '#1484e6';
+            ctx.strokeStyle = C.accent;
             ctx.lineWidth = 2 / s;
             ctx.strokeRect(img.x, img.y, img.width, img.height);
             
             // Draw Resize Handle (bottom-right)
             const handleSize = 10 / s;
-            ctx.fillStyle = '#1484e6';
+            ctx.fillStyle = C.accent;
             ctx.fillRect(img.x + img.width - handleSize, img.y + img.height - handleSize, handleSize, handleSize);
         }
         ctx.restore();
@@ -1310,7 +1285,7 @@ function redraw() {
 
     // Draw Grid Manually
     if (gridCheck.checked) {
-        ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+        ctx.strokeStyle = C.border;
         ctx.lineWidth = 1 / s;
 
         const step = 50;
@@ -1330,7 +1305,7 @@ function redraw() {
     if (state.cartesian) {
         const cx = state.width / 2;
         const cy = state.height / 2;
-        ctx.strokeStyle = '#c7c7c7ff';
+        ctx.strokeStyle = C.muted;
         ctx.lineWidth = 1 / s;
 
         // X Axis
@@ -1359,11 +1334,11 @@ function redraw() {
         const bounds = getCurveBounds(selectedIndex);
         if (bounds) {
              ctx.save();
-             ctx.strokeStyle = '#1484e6';
+             ctx.strokeStyle = C.accent;
              ctx.lineWidth = 1/s;
              ctx.strokeRect(bounds.x, bounds.y, bounds.w, bounds.h);
              const handleSize = 10 / s;
-             ctx.fillStyle = '#1484e6';
+             ctx.fillStyle = C.accent;
              ctx.fillRect(bounds.x + bounds.w - handleSize, bounds.y + bounds.h - handleSize, handleSize, handleSize);
              ctx.restore();
         }
@@ -1402,7 +1377,7 @@ function redraw() {
                 ctx.save();
                 ctx.beginPath();
                 ctx.setLineDash([5 / s, 5 / s]);
-                ctx.strokeStyle = '#1484e6'; // Accent
+                ctx.strokeStyle = C.accent;
                 ctx.lineWidth = 1 / s;
                 ctx.moveTo(start.x, start.y);
                 ctx.lineTo(end.x, end.y);
@@ -1414,7 +1389,7 @@ function redraw() {
             // For eraser, maybe red? or just blue to indicate "active points"
             const r = 4 / s;
             // Start
-            ctx.fillStyle = state.mode === 'erase' ? 'black' : '#1484e6';
+            ctx.fillStyle = state.mode === 'erase' ? C.ink : C.accent;
             
             // Start
             ctx.beginPath();
@@ -1430,7 +1405,7 @@ function redraw() {
             const curveSize = c.brushSize || state.brushSize;
             const wR = (curveSize * 0.375); // Logical radius
             
-            ctx.fillStyle = 'white';
+            ctx.fillStyle = C.bg;
             ctx.beginPath();
             ctx.arc(start.x, start.y, wR, 0, Math.PI * 2);
             ctx.fill();
@@ -1458,7 +1433,7 @@ function redraw() {
                  if (approxPts.length > 1) {
                      ctx.save();
                      ctx.beginPath();
-                     ctx.strokeStyle = 'rgba(50, 205, 50, 0.6)'; // Light Green
+                     ctx.strokeStyle = C.ink;
                      // Thin
                      ctx.lineWidth = 1 / s; 
                      
@@ -1477,7 +1452,7 @@ function redraw() {
                  ctx.beginPath();
                  // Thin and Dotted
                  ctx.setLineDash([2 / s, 2 / s]);
-                 ctx.strokeStyle = '#e61414'; // Red-ish for distinction? Or just accent. Let's use Red for visibility as requested "new path".
+                 ctx.strokeStyle = C.second;
                  ctx.lineWidth = 1 / s;
                  
                  ctx.moveTo(cachedFourierPath[0].x, cachedFourierPath[0].y);
@@ -1600,7 +1575,7 @@ function updateOutputs() {
     
     // Clear warning if present
     const warn = document.getElementById('coord-warning');
-    if (warn) warn.style.display = 'none';
+    if (warn) warn.hidden = true;
 }
 
 function updateDFT() {
@@ -1817,21 +1792,12 @@ function renderRefUI() {
     referenceImages.forEach(img => {
         const item = document.createElement('div');
         item.className = 'ref-image-item';
-        // Styled ref card
-        const isSelected = img.id === selectedImageId;
-        item.style.cssText = `
-            display: flex; gap: 8px; align-items: center;
-            background: #fff; padding: 6px; border-radius: 6px;
-            border: ${isSelected ? '2px solid var(--color-accent)' : '1px solid #eee'};
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-            font-size: 0.8rem;
-        `;
-        
+        item.classList.toggle('selected', img.id === selectedImageId);
+
         // Preview Canvas
         const previewCanvas = document.createElement('canvas');
         previewCanvas.width = 40;
         previewCanvas.height = 40;
-        previewCanvas.style.cssText = "width: 40px; height: 40px; border-radius: 4px; background: #f0f0f0; object-fit: cover; flex-shrink: 0;";
         const pctx = previewCanvas.getContext('2d');
         if (img.img.complete && img.img.width > 0) {
             // Cover Logic
@@ -1856,50 +1822,24 @@ function renderRefUI() {
 
             // Tint with Accent Color
             pctx.globalCompositeOperation = 'color'; 
-            pctx.fillStyle = '#1484e6';
+            pctx.fillStyle = C.accent;
             pctx.fillRect(0, 0, 40, 40);
         }
 
         const info = document.createElement('div');
-        info.style.flex = "1";
-        
-        // Name Input Style
-        // "use the same font (space mono)... ref image name dark grey, make it accent color when hovering"
-        const nameInputStyle = `
-            border: none; background: transparent; 
-            font-family: 'Space Mono', monospace; 
-            font-weight: 600; 
-            width: 100%; outline: none; margin-bottom: 2px;
-            color: var(--color-text-main);
-            transition: color 0.2s;
-            cursor: text;
-        `;
-        
-        const nameId = `ref-name-${img.id}`;
-        
+        info.className = 'ref-image-info';
         info.innerHTML = `
-            <input type="text" id="${nameId}" value="${img.name}" 
-                onchange="updateRefName(${img.id}, this.value)" 
-                style="${nameInputStyle}">
-            <div style="display: flex; align-items: center; gap: 4px;">
-                 <span style="font-size: 11px; color: #888;">Opacity</span>
-                 <input type="range" min="0" max="1" step="0.05" value="${img.opacity}" 
-                     oninput="updateRefOpacity(${img.id}, this.value)" style="flex: 1; height: 3px;">
-            </div>
+            <input type="text" aria-label="Name" onchange="updateRefName(${img.id}, this.value)">
+            <label class="row"><span>opacity</span><input type="range" min="0" max="1" step="0.05" value="${img.opacity}"
+                oninput="updateRefOpacity(${img.id}, this.value)"></label>
         `;
-        
-        // Add hover effect via JS since inline styles are hard for pseudo-classes
-        setTimeout(() => {
-            const inp = document.getElementById(nameId);
-            if(inp) {
-                inp.onmouseenter = () => inp.style.color = 'var(--color-accent)';
-                inp.onmouseleave = () => inp.style.color = 'var(--color-text-main)';
-            }
-        }, 0);
+        info.querySelector('input').value = img.name;
 
-        const delBtn = document.createElement('div');
-        delBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 18px;">close</span>';
-        delBtn.style.cssText = "cursor: pointer; color: #999; display: flex; align-items: center; padding: 4px;";
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'icon-btn';
+        delBtn.setAttribute('aria-label', 'Remove');
+        delBtn.innerHTML = '<svg class="ic"><use href="#i-close"></use></svg>';
         delBtn.onclick = (e) => { e.stopPropagation(); deleteRefImage(img.id); };
 
         item.appendChild(previewCanvas);
@@ -1998,46 +1938,29 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Setup Collapsibles
-// Setup Collapsibles
 function setupCollapsibles() {
     if (!state.collapsedSections) state.collapsedSections = {};
 
     document.querySelectorAll('.section-header-collapsible').forEach(header => {
-        const content = header.nextElementSibling;
+        const content = document.getElementById(header.dataset.target);
         const icon = header.querySelector('.dropdown-icon');
-        const titleEl = header.querySelector('.section-title');
-        const title = titleEl ? titleEl.innerText.trim() : null;
-        
-        // Initial State
-        if (content && icon && title) {
-            const isCollapsed = state.collapsedSections[title] === true;
-            
-            content.style.display = isCollapsed ? 'none' : 'block';
-            icon.style.transform = isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)';
-            icon.style.transition = 'transform 0.2s';
-        }
+        const name = header.dataset.name; // as it was saved before the restyle
+
+        const show = (open) => {
+            content.classList.toggle('expanded', open);
+            icon.classList.toggle('collapsed', !open);
+        };
+        if (name in state.collapsedSections) show(!state.collapsedSections[name]);
 
         header.onclick = () => {
-            if (content && title) {
-                const isHidden = content.style.display === 'none';
-                
-                if (isHidden) {
-                    content.style.display = 'block';
-                    if (icon) icon.style.transform = 'rotate(0deg)';
-                    state.collapsedSections[title] = false;
-                } else {
-                    content.style.display = 'none';
-                    if (icon) icon.style.transform = 'rotate(-90deg)';
-                    state.collapsedSections[title] = true;
-                }
-                saveState();
-            }
-        }
+            const open = !content.classList.contains('expanded');
+            show(open);
+            state.collapsedSections[name] = !open;
+            saveState();
+        };
     });
 }
-// Call after DOM load is not needed since script is defer or at end? 
-// Script is at end of body.
-setTimeout(setupCollapsibles, 100);
+setupCollapsibles();
 
 // Export/Import
 window.exportData = () => {
@@ -2127,6 +2050,19 @@ window.validateCoordImport = () => {
 }
 
 
+window.addDrawingFromCoords = () => {
+    const x = JSON.parse(document.getElementById('import-x').value);
+    const y = JSON.parse(document.getElementById('import-y').value);
+    const cx = state.cartesian ? state.width / 2 : 0;
+    const cy = state.height / 2;
+    const points = x.map((v, i) => ({ x: v + cx, y: state.cartesian ? cy - y[i] : y[i] }));
+    curves.push({ points, brushSize: state.brushSize });
+    selectedIndex = curves.length - 1;
+    updateUIState();
+    redraw();
+    saveState();
+};
+
 window.validateCoordInput = (type) => {
     // Check both inputs
     const xEl = document.getElementById('x-output');
@@ -2175,9 +2111,9 @@ window.validateCoordInput = (type) => {
     // We will rely on warning.
     
     if (!valid) {
-        if(warn) warn.style.display = 'block';
+        if(warn) warn.hidden = false;
     } else {
-        if(warn) warn.style.display = 'none';
+        if(warn) warn.hidden = true;
         if (selectedIndex !== -1) {
             curves[selectedIndex].points = newPts;
             redraw();
@@ -2219,3 +2155,14 @@ function hitTestCurveHandle(x, y) {
     }
     return false;
 }
+
+function toggleSidebar() {
+    state.isSidebarCollapsed = document.body.classList.toggle('sidebar-collapsed');
+    controlsIcon();
+    saveState();
+    window.dispatchEvent(new Event('resize'));
+}
+document.body.classList.toggle('sidebar-collapsed', !!state.isSidebarCollapsed);
+controlsIcon();
+
+onTheme = () => { redraw(); updateBrushVisuals(); };

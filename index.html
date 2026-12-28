@@ -1,58 +1,141 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
+
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Fourier Tools — Bradwave</title>
-  <style>
-    :root { color-scheme: light dark; --bg:#fff; --surface:#f5f7f8; --border:#dee0e1; --muted:#585b5f; --ink:#05080a; --red:#b01a00; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#111315; --surface:#181b1e; --border:#2a2e33; --muted:#9ba0a6; --ink:#fff; --red:#ff523d; }
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; line-height: 1.6; }
-    .wrap { max-width: 44rem; margin: 0 auto; padding: 3.5rem 1.25rem; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; }
-    .top { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 1rem; border-bottom: 1px solid var(--border); margin-bottom: 2.5rem; }
-    .top a { color: var(--muted); text-decoration: none; }
-    .top a:hover { color: var(--red); }
-    h1 { margin: 0 0 0.5rem; font-size: 2rem; letter-spacing: -0.025em; }
-    .sub { margin: 0 0 2rem; color: var(--muted); font-size: 0.95rem; }
-    .list { border-top: 1px solid var(--border); }
-    .item { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 1rem 0.5rem; border-bottom: 1px solid var(--border); text-decoration: none; color: inherit; transition: background-color 140ms ease; }
-    .item:hover { background: var(--surface); }
-    .item:hover .go { color: var(--red); }
-    .name { font-weight: 700; }
-    .desc { color: var(--muted); font-size: 0.88rem; margin-top: 0.2rem; }
-    .go { color: var(--muted); white-space: nowrap; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Four web apps about signals and the Fourier transform.">
+    <title>Fourier Tools — Bradwave</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="shared/style.css">
+    <style>
+        body {
+            display: block;
+            height: auto;
+            min-height: 100vh;
+            overflow: visible;
+        }
+
+        .topbar {
+            padding-inline: 0;
+        }
+
+        .shell {
+            max-width: 54rem;
+            margin: 0 auto;
+            padding: 0 1.25rem 3.5rem;
+        }
+
+        .intro {
+            max-width: 36rem;
+            margin: 1.75rem 0 1.5rem;
+            font-size: 0.9rem;
+            color: var(--muted);
+        }
+
+        .intro a {
+            color: var(--accent);
+        }
+
+        .intro a:hover {
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .cards {
+            display: grid;
+            gap: var(--gap);
+        }
+
+        .card {
+            display: flex;
+            gap: 0.9rem;
+            padding: 1rem 1.1rem 1.1rem;
+        }
+
+        .card:hover {
+            border-color: var(--ink);
+            color: inherit;
+        }
+
+        .card .logo {
+            width: 40px;
+            height: 40px;
+        }
+
+        .card h2 {
+            font-size: 1.08rem;
+        }
+
+        .card p {
+            margin: 0.3rem 0 0;
+            font-size: 0.84rem;
+            color: var(--muted);
+        }
+
+        @media (min-width: 640px) {
+            .shell {
+                padding-inline: 2rem;
+            }
+
+            .cards {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .topbar nav {
+                visibility: visible;
+            }
+        }
+    </style>
 </head>
+
 <body>
-  <div class="wrap">
-    <div class="top mono">
-      <span>bradwave / fourier-tools</span>
-      <a href="https://bradwave.github.io/">← index</a>
+    <script src="shared/ui.js"></script>
+
+    <div class="shell">
+        <header class="topbar">
+            <svg class="logo"><use href="#logo-tools"></use></svg>
+            <h1>Fourier Tools</h1>
+            <nav><a href="https://bradwave.github.io/">bradwave.github.io</a></nav>
+            <button type="button" id="theme-toggle" class="icon-btn" onclick="toggleTheme()" title="Switch light and dark"
+                aria-label="Switch light and dark"><svg class="ic moon"><use href="#i-moon"></use></svg><svg class="ic sun"><use href="#i-sun"></use></svg></button>
+        </header>
+
+        <p class="intro">Four small web apps about signals and the Fourier transform, from December 2025. <a href="https://labs.matephis.com/signal-lab/">Signal Lab</a> brings them together in one.</p>
+
+        <main class="cards">
+            <a class="box card" href="timefreq/">
+                <svg class="logo"><use href="#logo-timefreq"></use></svg>
+                <div>
+                    <h2>Time-Frequency</h2>
+                    <p>See how the frequencies of a signal change over time.</p>
+                </div>
+            </a>
+            <a class="box card" href="fourier3d/">
+                <svg class="logo"><use href="#logo-fourier3d"></use></svg>
+                <div>
+                    <h2>Fourier 3D</h2>
+                    <p>Explore the Fourier transform as a complex curve in 3D, and the winding behind it.</p>
+                </div>
+            </a>
+            <a class="box card" href="ftfilter/">
+                <svg class="logo"><use href="#logo-ftfilter"></use></svg>
+                <div>
+                    <h2>FT Filter</h2>
+                    <p>Filter a signal by picking a range of its frequencies.</p>
+                </div>
+            </a>
+            <a class="box card" href="drawxy/">
+                <svg class="logo"><use href="#logo-drawxy"></use></svg>
+                <div>
+                    <h2>drawxy</h2>
+                    <p>Draw a curve and get its coordinates and Fourier coefficients.</p>
+                </div>
+            </a>
+        </main>
     </div>
-    <h1>Fourier Tools</h1>
-    <p class="sub">Four standalone Fourier and signal-analysis web apps from December 2025, bundled into one repository. (Unified version lives in <a href="https://labs.matephis.com/signal-lab/" style="color:var(--red);">Signal Lab</a>.)</p>
-    <div class="list">
-      <a class="item" href="timefreq/">
-        <div><div class="name">timefreq</div><div class="desc">Time–frequency signal analysis tool.</div></div>
-        <span class="mono go">open ↗</span>
-      </a>
-      <a class="item" href="fourier3d/">
-        <div><div class="name">fourier3d</div><div class="desc">Interactive Fourier transform explorer with 3D complex winding curve.</div></div>
-        <span class="mono go">open ↗</span>
-      </a>
-      <a class="item" href="ftfilter/">
-        <div><div class="name">ftfilter</div><div class="desc">Fourier transform and interactive frequency-domain filter.</div></div>
-        <span class="mono go">open ↗</span>
-      </a>
-      <a class="item" href="drawxy/">
-        <div><div class="name">drawxy</div><div class="desc">Draw a path to extract (x, y) coordinates and Fourier coefficients.</div></div>
-        <span class="mono go">open ↗</span>
-      </a>
-    </div>
-  </div>
 </body>
+
 </html>

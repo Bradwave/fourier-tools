@@ -81,28 +81,9 @@ let isPlaying = null;
 let lastFilteredFFT = null;
 let audioStartTime = 0; // New variable for sync
 
-function init() {
-    loadState();
-    updateToggleUI();
-    renderComponentsUI();
-    setupListeners();
-    animate();
-}
-
 function updateToggleUI() {
-    const ideal = document.getElementById('mode-ideal');
-    const real = document.getElementById('mode-real');
-    if (ideal && real) {
-        ideal.className = state.signalMode === 'ideal' ? 'segmented-option active' : 'segmented-option';
-        real.className = state.signalMode === 'real' ? 'segmented-option active' : 'segmented-option';
-    }
-
-    const square = document.getElementById('filter-square');
-    const gaussian = document.getElementById('filter-gaussian');
-    if (square && gaussian) {
-        square.className = state.filterType === 'square' ? 'segmented-option active' : 'segmented-option';
-        gaussian.className = state.filterType === 'gaussian' ? 'segmented-option active' : 'segmented-option';
-    }
+    for (const mode of ['ideal', 'real']) press('mode-' + mode, state.signalMode === mode);
+    for (const type of ['square', 'gaussian']) press('filter-' + type, state.filterType === type);
 }
 
 window.setSignalMode = (mode) => {
@@ -132,13 +113,14 @@ function saveState() {
         filterType: state.filterType,
         audioMultiplier: state.audioMultiplier,
         masterVolume: state.masterVolume,
+        isSidebarCollapsed: document.body.classList.contains('sidebar-collapsed'),
         collapsedSections: Array.from(document.querySelectorAll('.collapsible-content')).filter(el => !el.classList.contains('expanded')).map(el => el.id)
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    store.setItem(STORAGE_KEY, JSON.stringify(saved));
 }
 
 function loadState() {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = store.getItem(STORAGE_KEY);
     if (saved) {
         try {
             const parsed = JSON.parse(saved);
@@ -183,7 +165,7 @@ function loadState() {
             // timeBaseSlider removed
             elements.axisToggle.checked = state.showAxis;
             elements.smoothingSlider.value = state.smoothing;
-            elements.filterCenterDisplay.innerText = state.filterCenter.toFixed(1) + " Hz";
+            updateFilterUI();
             if (elements.audioMultSlider) {
                 elements.audioMultSlider.value = state.audioMultiplier;
                 elements.audioMultDisplay.innerText = state.audioMultiplier;
@@ -205,6 +187,8 @@ function loadState() {
                 }
             }
             
+            if (parsed.isSidebarCollapsed) document.body.classList.add('sidebar-collapsed');
+
             // Restore Collapsed Sections
             if (parsed.collapsedSections && Array.isArray(parsed.collapsedSections)) {
                 parsed.collapsedSections.forEach(id => {
@@ -215,7 +199,6 @@ function loadState() {
                         if(header) {
                             const icon = header.querySelector('.dropdown-icon');
                             if(icon) icon.classList.add('collapsed');
-                            if(icon) icon.style.transform = "rotate(-90deg)"; // Manual sync for ftfilter logic
                         }
                     }
                 });
@@ -235,11 +218,7 @@ function setupListeners() {
             const icon = header.querySelector('.dropdown-icon');
             content.classList.toggle('expanded');
 
-            if (content.classList.contains('expanded')) {
-                icon.style.transform = "rotate(0deg)";
-            } else {
-                icon.style.transform = "rotate(-90deg)";
-            }
+            icon.classList.toggle('collapsed', !content.classList.contains('expanded'));
             saveState();
         });
     });
@@ -282,6 +261,7 @@ function setupListeners() {
 
     elements.filterWidthSlider.addEventListener('input', (e) => {
         state.filterWidth = parseFloat(e.target.value);
+        updateFilterUI();
         saveState();
     });
 
@@ -305,7 +285,7 @@ function setupListeners() {
     }
 
     elements.resetBtn.addEventListener('click', () => {
-        localStorage.removeItem(STORAGE_KEY);
+        store.removeItem(STORAGE_KEY);
         // Reset Logic
         state.components = [
             new SignalComponent(1, 1.0)
@@ -321,7 +301,8 @@ function setupListeners() {
         elements.filterWidthSlider.value = 2;
         elements.axisToggle.checked = true;
         elements.smoothingSlider.value = 0;
-        elements.filterCenterDisplay.innerText = "5.0 Hz";
+        updateFilterUI();
+        updateDisplaySliders();
 
         renderComponentsUI();
     });
@@ -376,156 +357,21 @@ function setupListeners() {
 function updateFilterUI() {
     elements.filterCenterSlider.value = state.filterCenter;
     elements.filterCenterDisplay.innerText = state.filterCenter.toFixed(1) + " Hz";
+    document.getElementById('filter-width-display').innerText = state.filterWidth.toFixed(1) + " Hz";
 }
 
 function renderComponentsUI() {
     elements.componentsContainer.innerHTML = '';
 
-    // Determine max time for sliders (4s default)
-    const MAX_DURATION = 5.0;
-
+    const timed = state.signalMode === 'real';
     state.components.forEach((comp, index) => {
         const el = document.createElement('div');
         el.className = 'component-row';
-        if (comp.isChirp && state.signalMode !== 'real') {
+        if (comp.isChirp && !timed) {
             el.style.opacity = '0.4';
+            el.title = 'Chirps are only heard and drawn in a real signal';
         }
-
-        if (comp.collapsed) {
-            html = `
-            <div class="component-header">
-                <span>${comp.isChirp ? 'CHIRP' : 'WAVE'} ${index + 1}</span>
-                <div style="display: flex; gap: 8px; align-items: center;">
-                    <span class="material-symbols-outlined remove-btn" style="font-size: 18px;" onclick="window.toggleCollapse('${comp.id}')">expand_more</span>
-                    <span class="material-symbols-outlined remove-btn" style="font-size: 16px;" onclick="removeComponent(${index})">close</span>
-                </div>
-            </div>
-            <div class="component-collapsed-preview">
-                <canvas id="col-prev-${comp.id}" width="300" height="40" style="width:100%; height:40px; display:block;"></canvas>
-            </div>
-            `;
-        } else {
-            html = `
-            <div class="component-header">
-                <span>${comp.isChirp ? 'CHIRP' : 'WAVE'} ${index + 1}</span>
-                <div style="display: flex; gap: 8px; align-items: center;">
-                    <span class="material-symbols-outlined remove-btn" style="font-size: 18px;" onclick="window.toggleCollapse('${comp.id}')">expand_less</span>
-                    <span class="material-symbols-outlined remove-btn" style="font-size: 16px;" onclick="removeComponent(${index})">close</span>
-                </div>
-            </div>
-            
-            <div class="component-body">
-                <div class="component-collapsed-preview" style="margin-bottom: 2px;">
-                    <canvas id="exp-col-prev-${comp.id}" width="300" height="40" style="width:100%; height:40px; display:block;"></canvas>
-                </div>
-                <div class="component-controls">
-                    ${comp.isChirp ? `
-                    <div class="component-control-item">
-                        <div class="component-slider-wrapper">
-                            <span class="component-label">START FREQ</span>
-                            <input type="range" class="compact-range" value="${comp.freqStart}" min="0.5" max="50" step="0.5" 
-                                oninput="updateComponent('${comp.id}', 'freqStart', this.value)">
-                        </div>
-                        <div id="fs-val-${comp.id}" class="component-value">${comp.freqStart} Hz</div>
-                    </div>
-                    <div class="component-control-item">
-                        <div class="component-slider-wrapper">
-                            <span class="component-label">END FREQ</span>
-                            <input type="range" class="compact-range" value="${comp.freqEnd}" min="0.5" max="50" step="0.5" 
-                                oninput="updateComponent('${comp.id}', 'freqEnd', this.value)">
-                        </div>
-                        <div id="fe-val-${comp.id}" class="component-value">${comp.freqEnd} Hz</div>
-                    </div>
-                    ` : `
-                    <!-- Wave Type Selector -->
-                    <div class="component-control-item" style="grid-column: span 2;">
-                        <div class="segmented-control" style="margin-bottom: 0;">
-                            <div class="segmented-option ${comp.waveType === 'sine' || !comp.waveType ? 'active' : ''}" onclick="setWaveType('${comp.id}', 'sine')">SINE</div>
-                            <div class="segmented-option ${comp.waveType === 'square' ? 'active' : ''}" onclick="setWaveType('${comp.id}', 'square')">SQR</div>
-                            <div class="segmented-option ${comp.waveType === 'triangle' ? 'active' : ''}" onclick="setWaveType('${comp.id}', 'triangle')">TRI</div>
-                            <div class="segmented-option ${comp.waveType === 'sawtooth' ? 'active' : ''}" onclick="setWaveType('${comp.id}', 'sawtooth')">SAW</div>
-                        </div>
-                    </div>
-
-                    <!-- Freq -->
-                    <div class="component-control-item" style="grid-column: span 2;">
-                        <div class="component-slider-wrapper">
-                            <span class="component-label">FREQ</span>
-                            <input type="range" class="compact-range" value="${comp.freq}" min="0.5" max="50" step="0.5" 
-                                oninput="updateComponent('${comp.id}', 'freq', this.value)">
-                        </div>
-                        <div id="f-val-${comp.id}" class="component-value">${comp.freq} Hz</div>
-                    </div>
-                    `}
-
-                    <!-- Amp & Phase -->
-                    <div class="component-control-item">
-                        <div class="component-slider-wrapper">
-                            <span class="component-label">AMP</span>
-                            <input type="range" class="compact-range" value="${comp.amp}" min="0" max="2" step="0.1" 
-                                oninput="updateComponent('${comp.id}', 'amp', this.value)">
-                        </div>
-                        <div id="a-val-${comp.id}" class="component-value">${comp.amp}</div>
-                    </div>
-
-                    <div class="component-control-item">
-                        <div class="component-slider-wrapper">
-                            <span class="component-label">PHASE</span>
-                            <input type="range" class="compact-range" value="${comp.phase || 0}" min="0" max="${(2 * Math.PI).toFixed(4)}" step="0.1" 
-                                oninput="updateComponent('${comp.id}', 'phase', this.value)">
-                        </div>
-                        <div id="p-val-${comp.id}" class="component-value">${(comp.phase || 0).toFixed(2)} rad</div>
-                    </div>
-                </div>
-                
-                <div class="component-preview-wrapper">
-                    <canvas id="preview-${comp.id}" width="100" height="28" style="width: 100%; height: 100%; display: block;"></canvas>
-                </div>
-        `;
-
-            // Real Mode Extensions for Expanded View
-            if (state.signalMode === 'real') {
-                html += `
-                <!-- Time Constraints -->
-                <div style="margin-top: 8px;">
-                    <div class="component-label" id="time-label-${comp.id}">
-                        TIME CONSTRAINT (${comp.startTime.toFixed(2)}s - ${comp.endTime.toFixed(2)}s)
-                    </div>
-                    <div class="double-slider-wrapper">
-                        <div class="double-slider-track"></div>
-                        <div class="double-slider-fill" style="left: ${(comp.startTime / MAX_DURATION) * 100}%; width: ${((comp.endTime - comp.startTime) / MAX_DURATION) * 100}%"></div>
-                        <input type="range" class="double-slider-input" min="0" max="${MAX_DURATION}" step="0.1" value="${comp.startTime}" 
-                            oninput="updateTimeConstraint('${comp.id}', 'start', this.value)">
-                        <input type="range" class="double-slider-input" min="0" max="${MAX_DURATION}" step="0.1" value="${comp.endTime}" 
-                            oninput="updateTimeConstraint('${comp.id}', 'end', this.value)">
-                    </div>
-                </div>
-
-                <!-- Envelope Section -->
-                <div class="envelope-section">
-                    <div class="envelope-header">
-                         <span class="component-label">ENVELOPE</span>
-                         <div class="segmented-control envelope-type-control">
-                            <div class="segmented-option ${comp.envelopeType === 'gaussian' ? 'active' : ''}" onclick="setEnvelopeType('${comp.id}', 'gaussian')">GAUSS</div>
-                            <div class="segmented-option ${comp.envelopeType === 'adsr' ? 'active' : ''}" onclick="setEnvelopeType('${comp.id}', 'adsr')">ADSR</div>
-                            <div class="segmented-option ${comp.envelopeType === 'hann' ? 'active' : ''}" onclick="setEnvelopeType('${comp.id}', 'hann')">HANN</div>
-                            <div class="segmented-option ${comp.envelopeType === 'square' ? 'active' : ''}" onclick="setEnvelopeType('${comp.id}', 'square')">SQR</div>
-                        </div>
-                    </div>
-                    
-                    <canvas class="envelope-preview" id="env-prev-${comp.id}" width="200" height="80"></canvas>
-                    
-                    <div class="envelope-params">
-                        ${getEnvelopeControls(comp)}
-                    </div>
-                </div>
-             `;
-            }
-
-            html += `</div>`; // Close component-body
-        } // End else/expanded
-
-        el.innerHTML = html;
+        el.innerHTML = componentHTML(comp, index, timed);
         elements.componentsContainer.appendChild(el);
 
         if (comp.collapsed) {
@@ -539,47 +385,6 @@ function renderComponentsUI() {
             drawCollapsedPreview(document.getElementById(`exp-col-prev-${comp.id}`), comp);
         }
     });
-}
-
-function getEnvelopeControls(comp) {
-    if (comp.envelopeType === 'gaussian') {
-        const p = comp.envelopeParams.gaussian;
-        return `
-            <div class="param-col span-2">
-                <input type="range" min="0" max="1" step="0.01" value="${p.center}" oninput="updateEnvParam('${comp.id}', 'gaussian', 'center', this.value)">
-                <span class="param-label">CENTER</span>
-            </div>
-            <div class="param-col span-2">
-                <input type="range" min="0.05" max="0.5" step="0.01" value="${p.width}" oninput="updateEnvParam('${comp.id}', 'gaussian', 'width', this.value)">
-                <span class="param-label">WIDTH</span>
-            </div>
-        `;
-    } else if (comp.envelopeType === 'adsr') {
-        // ADSR
-        const p = comp.envelopeParams.adsr;
-        return `
-            <div class="param-col">
-                <input type="range" min="0" max="1" step="0.01" value="${p.a}" oninput="updateEnvParam('${comp.id}', 'adsr', 'a', this.value)">
-                <span class="param-label">A</span>
-            </div>
-            <div class="param-col">
-                <input type="range" min="0" max="1" step="0.01" value="${p.d}" oninput="updateEnvParam('${comp.id}', 'adsr', 'd', this.value)">
-                <span class="param-label">D</span>
-            </div>
-             <div class="param-col">
-                <input type="range" min="0" max="1" step="0.01" value="${p.s}" oninput="updateEnvParam('${comp.id}', 'adsr', 's', this.value)">
-                <span class="param-label">S</span>
-            </div>
-            <div class="param-col">
-                <input type="range" min="0" max="1" step="0.01" value="${p.r}" oninput="updateEnvParam('${comp.id}', 'adsr', 'r', this.value)">
-                <span class="param-label">R</span>
-            </div>
-        `;
-    } else if (comp.envelopeType === 'hann') {
-        return `<div class="param-col" style="grid-column: span 4; text-align: center;"><span class="param-label">HANN WINDOW (FULL DURATION)</span></div>`;
-    } else {
-        return `<div class="param-col" style="grid-column: span 4; text-align: center;"><span class="param-label">SQUARE ENVELOPE (FULL AMPLITUDE)</span></div>`;
-    }
 }
 
 // Logic Helpers
@@ -695,7 +500,7 @@ window.updateTimeConstraint = (id, type, value) => {
     // OPTIMIZED UPDATE: Do NOT re-render UI. Update elements manually.
     const previewCanvas = document.getElementById(`preview-${comp.id}`);
     if (previewCanvas) {
-        const wrapper = previewCanvas.closest('.component-body');
+        const wrapper = previewCanvas.closest('.component-row');
         if (wrapper) {
             const trackFill = wrapper.querySelector('.double-slider-fill');
             const inputs = wrapper.querySelectorAll('.double-slider-input');
@@ -718,7 +523,7 @@ window.updateTimeConstraint = (id, type, value) => {
             // Update Label Text
             const label = document.getElementById(`time-label-${comp.id}`);
             if (label) {
-                label.innerHTML = `TIME CONSTRAINT (${comp.startTime.toFixed(2)}s - ${comp.endTime.toFixed(2)}s)`;
+                label.innerHTML = `${comp.startTime.toFixed(1)}–${comp.endTime.toFixed(1)} s`;
             }
         }
     }
@@ -756,7 +561,7 @@ function drawCollapsedPreview(canvas, comp) {
     ctx.clearRect(0, 0, w, h);
 
     ctx.beginPath();
-    ctx.strokeStyle = '#1484e6';
+    ctx.strokeStyle = C.accent;
     ctx.lineWidth = 1.5;
 
     // Draw 0 to 5s timeline
@@ -837,7 +642,7 @@ function drawEnvelopePreview(canvas, comp) {
 
     // Background Line
     ctx.beginPath();
-    ctx.strokeStyle = '#eee';
+    ctx.strokeStyle = C.border;
     ctx.moveTo(0, h); ctx.lineTo(w, h);
     ctx.moveTo(0, 0); ctx.lineTo(w, 0);
     ctx.stroke();
@@ -845,7 +650,7 @@ function drawEnvelopePreview(canvas, comp) {
     // Enveloped Wave Preview (Transparent Light Blue)
     // Matches fourier3d style
     ctx.beginPath();
-    ctx.strokeStyle = 'rgba(135, 206, 250, 0.4)';
+    ctx.strokeStyle = fade(C.accent, 0.35);
     ctx.lineWidth = 1;
     for (let i = 0; i <= w; i++) {
         const tNorm = i / w; // 0 to 1
@@ -871,7 +676,7 @@ function drawEnvelopePreview(canvas, comp) {
 
     // Envelope Curve
     ctx.beginPath();
-    ctx.strokeStyle = '#1484e6';
+    ctx.strokeStyle = C.accent;
     ctx.lineWidth = 2;
 
     const samples = 100;
@@ -920,52 +725,28 @@ function getEnvelopeValue(tNorm, type, params) {
 }
 
 function drawComponentPreview(canvas, comp) {
-    // DPI for preview
-    const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    ctx.resetTransform(); // FIX: Reset before scaling to prevent accumulation
+    const dpr = window.devicePixelRatio || 1;
+    const r = canvas.getBoundingClientRect();
+    canvas.width = r.width * dpr;
+    canvas.height = r.height * dpr;
     ctx.scale(dpr, dpr);
-    const w = rect.width;
-    const h = rect.height;
-
-    // Clear
-    ctx.clearRect(0, 0, w, h);
-
-    // Draw Sine
+    ctx.clearRect(0, 0, r.width, r.height);
     ctx.beginPath();
-    ctx.strokeStyle = '#1484e6';
-    ctx.lineWidth = 2; // Thicker line
-    ctx.lineJoin = 'round';
-
-    const previewTime = 1.0;
-
-    // Draw logic
-    ctx.moveTo(0, h / 2); // Start middle
-    for (let x = 0; x <= w; x++) {
-        const t = (x / w) * previewTime;
+    ctx.strokeStyle = C.muted;
+    ctx.lineWidth = 1.25;
+    for (let x = 0; x <= r.width; x++) {
+        const t = (x / r.width) * 1.0;
         let val = 0;
-
-        if (comp.isChirp) {
-            // Preview logic for chirp (always show regardless of mode?)
-            // "in ftfilter, chirps are displayed in added to the signal only when real signal mode is active, otherwise they are made transparent in the list of waves"
-            // But previews should probably still show what it is.
-            // Let's draw it.
-            const k = (comp.freqEnd - comp.freqStart) / previewTime; // Assume preview spans the sweep visually? Or fix constraints?
-            // Chirps usually depend on absolute time relative to start.
-            // But for preview, we just show a sweep across the preview window.
-            const phase = 2 * Math.PI * (comp.freqStart * t + 0.5 * k * t * t) + (comp.phase || 0);
-            val = comp.amp * Math.cos(phase);
+        if(comp.isChirp) {
+             const k = (comp.freqEnd - comp.freqStart) / 1.0; 
+             const phase = 2 * Math.PI * (comp.freqStart * t + 0.5 * k * t * t) + (comp.phase || 0);
+             val = comp.amp * Math.cos(phase);
         } else {
-            val = comp.amp * getWaveValue(t, comp.freq, comp.phase || 0, comp.waveType || 'sine');
+             val = comp.amp * getWaveValue(t, comp.freq, comp.phase || 0, comp.waveType || 'sine');
         }
-
-        // Scale
-        const y = h / 2 - (val / 2.5) * (h / 2);
-        ctx.lineTo(x, y);
+        ctx.lineTo(x, r.height / 2 - (val / 2.5) * (r.height / 2));
     }
     ctx.stroke();
 }
@@ -1225,105 +1006,6 @@ function smoothData(data, factor) {
     }
 }
 
-function drawAxis(ctx, xMax, yMax, xLabel) { // Removed 'yLabel' unused
-    if (!state.showAxis) return;
-
-    // Canvas logic units (divided by DPR is managed by context scale)
-    const currentDPR = window.devicePixelRatio || 1;
-    const w = ctx.canvas.width / currentDPR;
-    const h = ctx.canvas.height / currentDPR;
-
-    ctx.strokeStyle = '#ddd';
-    ctx.fillStyle = '#999';
-    ctx.font = '10px Space Mono';
-    ctx.lineWidth = 1;
-    ctx.textAlign = 'center';
-
-    // Make coordinates integers for sharpness
-    ctx.translate(0.5, 0.5);
-
-    // X Axis
-    const numNotches = 10;
-    for (let i = 0; i <= numNotches; i++) {
-        const x = Math.round((i / numNotches) * w);
-        const val = (i / numNotches) * xMax;
-
-        ctx.beginPath();
-        ctx.moveTo(x, h);
-        ctx.lineTo(x, h - 5);
-        ctx.stroke();
-
-        // Label
-        if (i % 2 === 0) { // Every other label
-            let text = val.toFixed(1);
-            // No unit suffix here as per request
-
-            // Adjust last label position to not be cut off
-            if (i === numNotches) {
-                ctx.textAlign = 'right';
-                ctx.fillText(text, x - 2, h - 8);
-            } else {
-                ctx.textAlign = 'center';
-                ctx.fillText(text, x, h - 8);
-            }
-        }
-    }
-
-    ctx.translate(-0.5, -0.5); // Reset
-}
-
-function drawSignal(ctx, data, isRecon) {
-    const currentDPR = window.devicePixelRatio || 1;
-    const w = ctx.canvas.width / currentDPR;
-    const h = ctx.canvas.height / currentDPR;
-
-    ctx.clearRect(0, 0, w, h);
-
-    const maxTime = state.timeBase;
-
-    // Scale Y (Fixed or Dynamic)
-    const maxPossibleAmp = 5; // Roughly
-    const scaleY = (h / 2 - 20) / maxPossibleAmp;
-
-    // Axis
-    drawAxis(ctx, maxTime, maxPossibleAmp, 's');
-
-    // Grid alignment
-    ctx.translate(0.5, 0.5);
-
-    // Center Line
-    ctx.strokeStyle = '#eee';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, h / 2);
-    ctx.lineTo(w, h / 2);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.strokeStyle = isRecon ? '#1484e6' : '#1a1a1a'; // Blue for filtered, Black for original
-    ctx.lineWidth = 2; // Thicker for visibility
-    ctx.lineJoin = 'round'; // Smooth corners
-
-    let started = false;
-    for (let i = 0; i < data.length; i++) {
-        const pt = data[i];
-        if (pt.t > maxTime) break;
-
-        const x = (pt.t / maxTime) * w;
-        const y = h / 2 - pt.val * scaleY;
-
-        if (!started) {
-            ctx.moveTo(x, y);
-            started = true;
-        } else {
-            ctx.lineTo(x, y);
-        }
-    }
-    ctx.stroke();
-
-    ctx.translate(-0.5, -0.5);
-}
-
 function drawSpectrum(ctx, data, N) {
     const currentDPR = window.devicePixelRatio || 1;
     const w = ctx.canvas.width / currentDPR;
@@ -1340,27 +1022,28 @@ function drawSpectrum(ctx, data, N) {
     const plotData = data.slice(0, N / 2);
 
     // Axis
-    drawAxis(ctx, maxFreq, 1, 'Hz');
+    const base = state.showAxis ? h - 22 : h; // room for the labels under the bars
+    if (state.showAxis) drawAxis(ctx, w, h, [0, maxFreq], null, ' Hz');
 
     // Draw Window/Filter shape
     ctx.beginPath();
-    ctx.strokeStyle = 'rgba(20, 132, 230, 0.5)';
+    ctx.strokeStyle = C.accent;
     ctx.lineWidth = 1;
 
     if (state.filterType === 'square') {
         const centerX = (state.filterCenter / maxFreq) * w;
         const widthX = (state.filterWidth / maxFreq) * w;
-        ctx.fillStyle = 'rgba(20, 132, 230, 0.1)';
-        ctx.fillRect(centerX - widthX / 2, 0, widthX, h);
+        ctx.fillStyle = fade(C.accent, 0.12);
+        ctx.fillRect(centerX - widthX / 2, 0, widthX, base);
         // Align stroke
         ctx.translate(0.5, 0.5);
-        ctx.strokeRect(centerX - widthX / 2, 0, widthX, h);
+        ctx.strokeRect(centerX - widthX / 2, 0, widthX, base);
         ctx.translate(-0.5, -0.5);
     } else {
         // Draw Gaussian Curve
         ctx.translate(0.5, 0.5);
-        ctx.fillStyle = 'rgba(20, 132, 230, 0.1)';
-        ctx.moveTo(0, h);
+        ctx.fillStyle = fade(C.accent, 0.12);
+        ctx.moveTo(0, base);
 
         for (let x = 0; x <= w; x += 2) {
             const f = (x / w) * maxFreq;
@@ -1368,10 +1051,10 @@ function drawSpectrum(ctx, data, N) {
             const num = Math.pow(f - state.filterCenter, 2);
             const den = 2 * Math.pow(sigma, 2);
             const resp = Math.exp(-num / den);
-            const y = h - (resp * h);
+            const y = base - (resp * base);
             ctx.lineTo(x, y);
         }
-        ctx.lineTo(w, h);
+        ctx.lineTo(w, base);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
@@ -1389,7 +1072,7 @@ function drawSpectrum(ctx, data, N) {
         const x = (d.f / maxFreq) * w;
 
         const amp = d.mag / normalization;
-        const barH = (amp / maxVisibleAmp) * h;
+        const barH = (amp / maxVisibleAmp) * base;
 
         let inWindow = false;
         if (state.filterType === 'square') {
@@ -1402,8 +1085,8 @@ function drawSpectrum(ctx, data, N) {
             inWindow = resp > 0.1;
         }
 
-        ctx.fillStyle = inWindow ? '#1484e6' : '#bbb';
-        ctx.fillRect(x, h - barH, Math.max(1, barWidth - 0.5), barH);
+        ctx.fillStyle = inWindow ? C.accent : C.muted;
+        ctx.fillRect(x, base - barH, Math.max(1, barWidth - 0.5), barH);
     }
 
     ctx.translate(-0.5, -0.5);
@@ -1469,29 +1152,8 @@ function stopAudio() {
 }
 
 function updatePlayButtons() {
-    const btnOrig = document.getElementById('btn-play-original');
-    const btnRecon = document.getElementById('btn-play-recon');
-
-    if (btnOrig) {
-        btnOrig.classList.remove('playing');
-        const s = btnOrig.querySelector('span');
-        if (s) s.innerText = 'play_arrow';
-    }
-    if (btnRecon) {
-        btnRecon.classList.remove('playing');
-        const s = btnRecon.querySelector('span');
-        if (s) s.innerText = 'play_arrow';
-    }
-
-    if (isPlaying === 'original' && btnOrig) {
-        btnOrig.classList.add('playing');
-        const s = btnOrig.querySelector('span');
-        if (s) s.innerText = 'stop';
-    }
-    if (isPlaying === 'reconstructed' && btnRecon) {
-        btnRecon.classList.add('playing');
-        const s = btnRecon.querySelector('span');
-        if (s) s.innerText = 'stop';
+    for (const [id, type] of [['btn-play-original', 'original'], ['btn-play-recon', 'reconstructed']]) {
+        document.querySelector(`#${id} use`).setAttribute('href', isPlaying === type ? '#i-stop' : '#i-play');
     }
 }
 
@@ -1547,7 +1209,7 @@ function generateAudioBuffer(type) {
                 }
                 val += compVal;
             });
-            data[i] = Math.tanh(val * 0.5);
+            data[i] = Math.tanh(val * 0.5) * state.masterVolume;
         }
     } else {
         // Reconstructed Audio: Additive Synthesis Strategy
@@ -1800,14 +1462,14 @@ function drawSignalNew(ctx, data, isRecon, pbTime = null) {
     const scaleY = (h / 2 - 20) / maxPossibleAmp;
 
     // Axis
-    // We need a smart axis drawer that knows about start/end
-    drawAxisNew(ctx, tStart, tEnd, maxPossibleAmp, 's');
+    const yMax = h / 2 / scaleY;
+    if (state.showAxis) drawAxis(ctx, w, h, [tStart, tEnd], [-yMax, yMax], ' s', '');
 
     // Grid alignment
     ctx.translate(0.5, 0.5);
 
     // Center Line
-    ctx.strokeStyle = '#eee';
+    ctx.strokeStyle = C.border;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, h / 2);
@@ -1820,7 +1482,7 @@ function drawSignalNew(ctx, data, isRecon, pbTime = null) {
     }
 
     ctx.beginPath();
-    ctx.strokeStyle = isRecon ? '#1484e6' : '#1a1a1a';
+    ctx.strokeStyle = isRecon ? C.accent : C.ink;
     ctx.lineWidth = 2;
     ctx.lineJoin = 'round';
 
@@ -1851,45 +1513,13 @@ function drawSignalNew(ctx, data, isRecon, pbTime = null) {
     if (pbTime !== null && pbTime >= tStart && pbTime <= tEnd) {
         const x = ((pbTime - tStart) / tRange) * w;
         ctx.beginPath();
-        ctx.strokeStyle = '#000';
+        ctx.strokeStyle = C.ink;
         ctx.lineWidth = 1.5;
         ctx.moveTo(x, 0);
         ctx.lineTo(x, h);
         ctx.stroke();
     }
 
-    ctx.translate(-0.5, -0.5);
-}
-
-function drawAxisNew(ctx, tStart, tEnd, yMax, unit) {
-    if (!state.showAxis) return;
-    const currentDPR = window.devicePixelRatio || 1;
-    const w = ctx.canvas.width / currentDPR;
-    const h = ctx.canvas.height / currentDPR;
-
-    ctx.strokeStyle = '#ddd';
-    ctx.fillStyle = '#999';
-    ctx.font = '10px Space Mono';
-    ctx.lineWidth = 1;
-    ctx.textAlign = 'center';
-
-    ctx.translate(0.5, 0.5);
-
-    const range = tEnd - tStart;
-    const numNotches = 5;
-
-    for (let i = 0; i <= numNotches; i++) {
-        const t = tStart + (i / numNotches) * range;
-        const x = (i / numNotches) * w;
-
-        ctx.beginPath();
-        ctx.moveTo(x, h);
-        ctx.lineTo(x, h - 5);
-        ctx.stroke();
-
-        ctx.fillText(t.toFixed(2), x, h - 8);
-        // Skip y-axis labels for now to keep clean
-    }
     ctx.translate(-0.5, -0.5);
 }
 
@@ -2039,7 +1669,7 @@ function updateDisplaySliders() {
         fill.style.left = left + '%';
         fill.style.width = width + '%';
 
-        label.innerText = `Display Segment (${state.zoomStart.toFixed(2)}s - ${state.zoomEnd.toFixed(2)}s)`;
+        label.innerText = `${state.zoomStart.toFixed(1)}–${state.zoomEnd.toFixed(1)} s`;
     }
 }
 
@@ -2056,9 +1686,22 @@ function init() {
     animate();
 }
 
-// Fade In
-window.addEventListener('load', () => {
-    setTimeout(() => { document.body.classList.add('loaded'); }, 50);
-});
-
 init();
+
+function toggleSidebar() {
+    const hidden = document.body.classList.toggle('sidebar-collapsed');
+    controlsIcon();
+    saveState();
+    if (!hidden) renderComponentsUI(); // draws the small previews again
+}
+controlsIcon();
+updateFilterUI();
+onTheme = renderComponentsUI;
+
+// The small previews are drawn once, so draw them again when the panel changes width or reappears
+let panelWidth = 0;
+new ResizeObserver(([entry]) => {
+    const width = Math.round(entry.contentRect.width);
+    if (width && width !== panelWidth) renderComponentsUI();
+    panelWidth = width;
+}).observe(elements.componentsContainer);
