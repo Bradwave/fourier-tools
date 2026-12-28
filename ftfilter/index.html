@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FT Filter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="icon" type="image/svg+xml" href="imgs/favicon.svg">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Controls -->
+        <aside class="sidebar">
+            <header>
+                <h1>FT FILTER</h1>
+                <p>Signal analysis & filtering</p>
+            </header>
+
+            <!-- Signal Mode Toggle -->
+            <div class="control-group" style="margin-bottom: 16px;">
+                <div class="section-title">Signal Mode</div>
+                <div class="segmented-control">
+                    <div class="segmented-option active" id="mode-ideal" onclick="setSignalMode('ideal')">Ideal</div>
+                    <div class="segmented-option" id="mode-real" onclick="setSignalMode('real')">Real</div>
+                </div>
+            </div>
+
+            <!-- Filter Settings (Collapsible) -->
+            <div class="section-header-collapsible" data-target="filter-settings-wrapper">
+                <div class="section-title" style="border:none; margin:0; padding:0;">Filter Settings</div>
+                <span class="material-symbols-outlined dropdown-icon">expand_more</span>
+            </div>
+            
+            <div id="filter-settings-wrapper" class="collapsible-content expanded">
+                <div class="collapsible-inner">
+                    <div class="segmented-control" style="margin-bottom: 12px;">
+                        <div class="segmented-option active" id="filter-square" onclick="setFilterType('square')">Square</div>
+                        <div class="segmented-option" id="filter-gaussian" onclick="setFilterType('gaussian')">Gaussian</div>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">Window Width (Hz)</div>
+                        <input type="range" id="filter-width-slider" min="1" max="50" value="5" step="0.5">
+                    </div>
+                    
+                    <div class="control-group">
+                        <div class="control-label">Window Center (Hz)</div>
+                        <input type="range" id="filter-center-slider" min="0" max="50" value="10" step="0.5">
+                        <div class="value-display" id="filter-center-display">10 Hz</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Signal Components (Collapsible) -->
+            <div class="section-header-collapsible" data-target="components-wrapper">
+                <div class="section-title" style="border:none; margin:0; padding:0;">Signal Components</div>
+                <span class="material-symbols-outlined dropdown-icon">expand_more</span>
+            </div>
+            
+            <div id="components-wrapper" class="collapsible-content expanded">
+                <div class="collapsible-inner">
+                    <div id="components-container">
+                        <!-- Components injected here -->
+                    </div>
+                    <div style="display: flex; gap: 8px; margin-top: 8px;">
+                        <button id="add-component-btn" class="action-button" style="flex: 1;">
+                            <span class="material-symbols-outlined">add</span> WAVE
+                        </button>
+                        <button id="add-chirp-btn" class="action-button" style="flex: 1; margin-top: 0;">
+                            <span class="material-symbols-outlined">add</span> CHIRP
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Audio Settings (Collapsible) -->
+            <div class="section-header-collapsible" data-target="audio-wrapper">
+                <div class="section-title" style="border:none; margin:0; padding:0;">Audio Settings</div>
+                <span class="material-symbols-outlined dropdown-icon">expand_more</span>
+            </div>
+
+            <div id="audio-wrapper" class="collapsible-content expanded">
+                <div class="collapsible-inner">
+                    <div class="control-group">
+                        <div class="control-label">Freq Multiplier (x<span id="audio-mult-display">50</span>)</div>
+                        <input type="range" id="audio-mult-slider" min="10" max="200" value="50" step="10">
+                        <div style="font-size: 0.65rem; color: #888; margin-top: 4px; line-height: 1.2;">
+                            Multiplies simulation frequency to make it audible.
+                        </div>
+                    </div>
+                    
+                     <!-- Master Volume -->
+                    <div class="control-group">
+                        <div class="control-label">Master Volume (<span id="master-vol-display">0.5</span>)</div>
+                        <input type="range" id="master-vol-slider" min="0" max="1" value="0.5" step="0.05">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualization (Collapsible) -->
+            <div class="section-header-collapsible" data-target="visualization-wrapper">
+                <div class="section-title" style="border:none; margin:0; padding:0;">Visualization</div>
+                <span class="material-symbols-outlined dropdown-icon">expand_more</span>
+            </div>
+
+            <div id="visualization-wrapper" class="collapsible-content expanded">
+                <div class="collapsible-inner">
+                    <div class="control-group" style="flex-direction: row; justify-content: space-between; align-items: center;">
+                        <div class="control-label">Show Grid & Axis</div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="axis-toggle" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+
+
+                    <div class="control-group" style="margin-top: 12px; margin-bottom: 12px;">
+                        <div class="control-label" id="display-segment-label">Display Segment (0.00s - 5.00s)</div>
+                        <div class="double-slider-wrapper" id="display-segment-slider">
+                            <div class="double-slider-track"></div>
+                            <div class="double-slider-fill" id="display-segment-fill" style="left: 0%; width: 100%;"></div>
+                            <input type="range" class="double-slider-input" id="display-start-input" min="0" max="5" step="0.01" value="0" oninput="updateDisplaySegment('start', this.value)">
+                            <input type="range" class="double-slider-input" id="display-end-input" min="0" max="5" step="0.01" value="5" oninput="updateDisplaySegment('end', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">Smoothing</div>
+                        <input type="range" id="smoothing-slider" min="0" max="0.95" value="0" step="0.05">
+                    </div>
+                </div>
+                </div>
+
+            
+            <!-- Import / Export (Collapsible) -->
+            <div class="section-header-collapsible" data-target="io-wrapper">
+                <div class="section-title" style="border:none; margin:0; padding:0;">Import / Export Signal</div>
+                <span class="material-symbols-outlined dropdown-icon">expand_more</span>
+            </div>
+
+            <div id="io-wrapper" class="collapsible-content expanded">
+                <div class="collapsible-inner">
+                    <button class="secondary btn-full-width" onclick="exportComponents()">
+                        <span class="material-symbols-outlined">download</span> EXPORT
+                    </button>
+                    <button class="secondary btn-full-width" style="margin-top: 8px;" onclick="triggerImport()">
+                        <span class="material-symbols-outlined">upload</span> IMPORT
+                    </button>
+                    <input type="file" id="import-file" style="display: none;" accept=".json"
+                        onchange="importComponents(this)">
+                </div>
+            </div>
+            
+            <div style="flex: 1;"></div> <!-- Spacer to push Reset down -->
+            
+            <div style="margin-top: 40px; border-top: 1px solid var(--color-border); padding-top: 20px;">
+                 <button id="reset-btn" class="secondary" style="width: 100%;">
+                    <span class="material-symbols-outlined">restart_alt</span> RESET
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Plot Area -->
+        <main class="plots-wrapper">
+            <div class="plot-container">
+                <div class="plot-label">ORIGINAL SIGNAL (TIME DOMAIN) [s]</div>
+                <div class="plot-controls">
+                    <button class="icon-btn" onclick="toggleAudio('original')" id="btn-play-original" title="Play Original">
+                        <span class="material-symbols-outlined">play_arrow</span>
+                    </button>
+                </div>
+                <canvas id="signal-canvas"></canvas>
+            </div>
+            <div class="plot-container">
+                <div class="plot-label">FOURIER TRANSFORM (FREQUENCY DOMAIN) [Hz]</div>
+                <canvas id="frequency-canvas"></canvas>
+                <div id="filter-overlay"></div> 
+            </div>
+            <div class="plot-container">
+                <div class="plot-label">RECONSTRUCTED SIGNAL (FILTERED) [s]</div>
+                <div class="plot-controls">
+                    <button class="icon-btn" onclick="toggleAudio('reconstructed')" id="btn-play-recon" title="Play Reconstructed">
+                        <span class="material-symbols-outlined">play_arrow</span>
+                    </button>
+                </div>
+                <canvas id="reconstructed-canvas"></canvas>
+            </div>
+        </main>
+    </div>
+
+    <script src="js/main.js"></script>
+</body>
+</html>
