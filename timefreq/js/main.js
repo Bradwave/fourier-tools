@@ -2122,7 +2122,7 @@ function setupListeners() {
     
     if (elements.hardReloadBtn) {
         elements.hardReloadBtn.addEventListener('click', () => {
-            localStorage.clear();
+            localStorage.removeItem(STORAGE_KEY);
             location.reload(true);
         });
     }

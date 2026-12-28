@@ -502,7 +502,7 @@ function setupListeners() {
     if (elements.hardReloadBtn) {
         elements.hardReloadBtn.addEventListener('click', async () => {
             // 1. Reset persistent high-memory settings (like 4x Sampling) to defaults
-            localStorage.clear();
+            localStorage.removeItem(STORAGE_KEY);
             sessionStorage.clear();
             
             // 2. Explicitly dump large data buffers immediately
