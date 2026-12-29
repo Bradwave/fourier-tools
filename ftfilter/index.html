@@ -56,7 +56,7 @@
 
             <section class="box">
                 <button type="button" class="box-head section-header-collapsible" data-target="components-wrapper">
-                    <h2>Components</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                    <h2>Components</h2><span class="kind">click to add a wave</span><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
                 </button>
                 <div id="components-wrapper" class="collapsible-content expanded">
                     <div class="box-body signal-mode">
@@ -69,10 +69,6 @@
                         </div>
                     </div>
                     <div id="components-container"></div>
-                    <div class="box-body buttons">
-                        <button type="button" class="btn" id="add-component-btn"><svg class="ic"><use href="#i-plus"></use></svg>Wave</button>
-                        <button type="button" class="btn" id="add-chirp-btn"><svg class="ic"><use href="#i-plus"></use></svg>Chirp</button>
-                    </div>
                 </div>
             </section>
 
@@ -180,6 +176,7 @@
         </main>
     </div>
 
+    <script src="../shared/waves.js"></script>
     <script src="js/main.js"></script>
 </body>
 

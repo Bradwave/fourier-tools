@@ -27,6 +27,12 @@ class SignalComponent {
     }
 }
 
+// A saved wave, with whatever it lacks
+function readWave(saved) {
+    const comp = new SignalComponent(1, 1);
+    return Object.assign(comp, saved, { id: saved.id || comp.id, envelopeType: saved.envelopeType || 'adsr', envelopeParams: { ...comp.envelopeParams, ...saved.envelopeParams } });
+}
+
 const state = {
     components: [
         new SignalComponent(2, 1.0, 0, 'gaussian'),
@@ -82,8 +88,6 @@ function ensureObjectArray(arr, size, factory) {
 
 const elements = {
     componentsContainer: document.getElementById('components-container'),
-    componentsWrapper: document.getElementById('components-wrapper'),
-    addComponentBtn: document.getElementById('add-component-btn'),
     axisToggle: document.getElementById('axis-toggle'),
     reimToggle: document.getElementById('reim-toggle'),
     resetBtn: document.getElementById('reset-btn'),
@@ -155,10 +159,18 @@ let currentSource = null;
 
 const STORAGE_KEY = 'timefreq_state_v1';
 
+const waves = wavesPanel({
+    root: elements.componentsContainer,
+    get: () => state.components,
+    set: all => { state.components = all; },
+    make: (freq, amp) => new SignalComponent(freq, amp),
+    changed: saveState
+});
+
 function init() {
     loadState();
     syncGlobalControls();
-    renderComponentsUI();
+    waves.render();
     setupListeners();
     updateSignalSliderUI();
     updateFreqSliderUI();
@@ -263,15 +275,7 @@ function loadState() {
     if (saved) {
         try {
             const parsed = JSON.parse(saved);
-            state.components = parsed.components.map(c => {
-                const n = new SignalComponent(c.freq, c.amp);
-                Object.assign(n, c);
-                if (!n.waveType) n.waveType = 'sine';
-                if (c.isChirp) n.isChirp = true;
-                if (c.freqStart !== undefined) n.freqStart = c.freqStart;
-                if (c.freqEnd !== undefined) n.freqEnd = c.freqEnd;
-                return n;
-            });
+            state.components = parsed.components.map(readWave);
             if (parsed.audioMultiplier) state.audioMultiplier = parsed.audioMultiplier;
             if (parsed.ampMultiplier !== undefined) state.ampMultiplier = Number(parsed.ampMultiplier);
             if (parsed.zoomStart !== undefined) state.zoomStart = parsed.zoomStart;
@@ -499,196 +503,13 @@ window.toggleSpectrogramLog = () => {
 // COMPONENTS UI (From Fourier3D)
 // ----------------------------------------------------
 
-window.updateComponent = (id, prop, value) => {
-    const c = state.components.find(x => x.id === id);
-    if (c) {
-        c[prop] = parseFloat(value);
-        const valElem = document.getElementById((prop === 'freq' ? 'f-val-' : (prop === 'amp' ? 'a-val-' : (prop === 'phase' ? 'p-val-' : (prop === 'freqStart' ? 'fs-val-' : 'fe-val-')))) + id);
-        if (valElem) {
-            let label = value;
-            if (prop === 'freq' || prop === 'freqStart' || prop === 'freqEnd') label += ' Hz';
-            else if (prop === 'phase') label = parseFloat(value).toFixed(2) + ' rad';
-            valElem.innerText = label;
-        }
-        drawComponentPreview(document.getElementById(`preview-${c.id}`), c);
-        drawEnvelopePreview(document.getElementById(`env-prev-${c.id}`), c);
-        // Also update the collapsed preview inside the expanded card (exp-col-prev-ID)
-        drawCollapsedPreview(document.getElementById(`exp-col-prev-${c.id}`), c);
-        saveState();
-    }
-};
-
-window.removeComponent = (idx) => {
-    state.components.splice(idx, 1);
-    renderComponentsUI();
-    saveState();
-}
-
-window.setWaveType = (id, type) => {
-    const c = state.components.find(x => x.id === id);
-    if(c) { c.waveType = type; renderComponentsUI(); saveState(); }
-}
-
-window.setEnvelopeType = (id, type) => {
-    const c = state.components.find(x => x.id === id);
-    if (c) {
-        c.envelopeType = type;
-        renderComponentsUI();
-        saveState();
-    }
-};
-
-window.updateEnvParam = (id, type, param, value) => {
-    const c = state.components.find(x => x.id === id);
-    if (c) {
-        c.envelopeParams[type][param] = parseFloat(value);
-        saveState();
-        drawEnvelopePreview(document.getElementById(`env-prev-${id}`), c);
-        drawCollapsedPreview(document.getElementById(`exp-col-prev-${c.id}`), c);
-    }
-};
-
-window.toggleCollapse = (id) => {
-    const c = state.components.find(x => x.id === id);
-    if (c) {
-        c.collapsed = !c.collapsed;
-        renderComponentsUI();
-        saveState();
-    }
-};
-
-window.updateTimeConstraint = (id, type, value) => {
-    const c = state.components.find(x => x.id === id);
-    if (!c) return;
-    updateTimeConstraintLogic(c, type, parseFloat(value));
-    drawCollapsedPreview(document.getElementById(`exp-col-prev-${c.id}`), c);
-};
-
-function updateTimeConstraintLogic(comp, type, value) {
-    // Correct logic from Fourier3D
-    if (type === 'start') {
-        if (value >= comp.endTime) {
-            comp.endTime = Math.min(value + 0.1, 5.0);
-            if (comp.endTime === 5.0 && value > 4.9) value = 4.9;
-        }
-        comp.startTime = value;
-    } else {
-        if (value <= comp.startTime) {
-            comp.startTime = Math.max(value - 0.1, 0);
-            if (comp.startTime === 0 && value < 0.1) value = 0.1;
-        }
-        comp.endTime = value;
-    }
-
-    const pv = document.getElementById(`preview-${comp.id}`);
-    if (pv && pv.closest('.component-row')) {
-        const wrap = pv.closest('.component-row');
-        const tf = wrap.querySelector('.double-slider-fill');
-        const ips = wrap.querySelectorAll('.double-slider-input');
-        const MAX = 5.0;
-
-        if (tf) {
-            tf.style.left = (comp.startTime / MAX) * 100 + '%';
-            tf.style.width = ((comp.endTime - comp.startTime) / MAX) * 100 + '%';
-        }
-
-        if (ips.length === 2) {
-            if (type === 'start') ips[1].value = comp.endTime;
-            else ips[0].value = comp.startTime;
-        }
-
-        const lb = document.getElementById(`time-label-${comp.id}`);
-        if (lb) lb.innerHTML = `${comp.startTime.toFixed(1)}–${comp.endTime.toFixed(1)} s`;
-    }
-    saveState();
-}
-
-function renderComponentsUI() {
-    elements.componentsContainer.innerHTML = '';
-    state.components.forEach((comp, index) => {
-        const el = document.createElement('div');
-        el.className = 'component-row';
-        el.innerHTML = componentHTML(comp, index);
-        elements.componentsContainer.appendChild(el);
-        if (comp.collapsed) {
-             drawCollapsedPreview(document.getElementById(`col-prev-${comp.id}`), comp);
-        } else {
-            drawComponentPreview(document.getElementById(`preview-${comp.id}`), comp);
-            drawEnvelopePreview(document.getElementById(`env-prev-${comp.id}`), comp);
-            drawCollapsedPreview(document.getElementById(`exp-col-prev-${comp.id}`), comp);
-        }
-    });
-}
-
 // ----------------------------------------------------
 // MATH & GENERATION
 // ----------------------------------------------------
 
-function getWaveValue(t, freq, phase, type) {
-    const angle = 2 * Math.PI * freq * t + phase;
-    switch (type) {
-        case 'square':
-            return Math.sign(Math.cos(angle));
-        case 'triangle':
-            return (2 / Math.PI) * Math.asin(Math.cos(angle));
-        case 'sawtooth':
-            const normAngle = (freq * t + phase / (2 * Math.PI));
-            return 2 * (normAngle - Math.floor(normAngle + 0.5));
-        case 'sine':
-        default:
-            return Math.cos(angle);
-    }
-}
-
-function getEnvelopeValue(tNorm, type, params) {
-    if (type === 'gaussian') {
-        const p = params.gaussian;
-        const num = Math.pow(tNorm - p.center, 2);
-        const den = 2 * Math.pow(p.width, 2);
-        return Math.exp(-num / den);
-    } else if (type === 'hann') {
-        return 0.5 * (1 - Math.cos(2 * Math.PI * tNorm));
-    } else if (type === 'square') {
-        return 1.0;
-    } else {
-        const p = params.adsr;
-        const t = tNorm;
-        if (t < p.a) return t / p.a;
-        else if (t < p.a + p.d) return 1 - ((t - p.a) / p.d) * (1 - p.s);
-        else if (t < 1.0 - p.r) return p.s;
-        else return Math.max(0, p.s * (1 - ((t - (1.0 - p.r)) / p.r)));
-    }
-}
-
 function getSignalValueAt(t) {
     let val = 0;
-    state.components.forEach(comp => {
-        if (t < comp.startTime || t > comp.endTime) return;
-        const duration = comp.endTime - comp.startTime;
-        let ampOffset = 1;
-        if (duration > 0.01) {
-            const tNorm = (t - comp.startTime) / duration;
-            ampOffset = getEnvelopeValue(tNorm, comp.envelopeType, comp.envelopeParams);
-        }
-        
-        let waveVal = 0;
-        if(comp.isChirp) {
-            // Chirp Logic
-            const dt = t - comp.startTime; 
-            // Phase Integral: phi(t) = 2pi * (fStart*t + 0.5*k*t^2)
-            // k = (fEnd - fStart) / duration
-            // We use dt (relative time)
-            if(duration > 0.0001) {
-                 const k = (comp.freqEnd - comp.freqStart) / duration;
-                 const phase = 2 * Math.PI * (comp.freqStart * dt + 0.5 * k * dt * dt) + (comp.phase || 0);
-                 waveVal = Math.cos(phase);
-            }
-        } else {
-            waveVal = getWaveValue(t, comp.freq, comp.phase || 0, comp.waveType || 'sine');
-        }
-        
-        val += comp.amp * waveVal * ampOffset;
-    });
+    for (const comp of state.components) val += waveAt(comp, t);
     return val * state.ampMultiplier;
 }
 
@@ -1362,6 +1183,8 @@ function drawSignalPlot(ctx, data, canvas) {
         if (idxStart > 0) idxStart--;
     }
 
+    waves.drawLit(ctx, timeToX, v => h / 2 - v * state.ampMultiplier * h / (2 * bound), state.zoomStart, state.zoomEnd, w);
+
     if (idxEnd > idxStart) {
         ctx.beginPath();
         ctx.strokeStyle = C.accent;
@@ -1480,6 +1303,8 @@ function drawAbsTransform(ctx, fft, canvas, maxFreq, N_FFT) {
         }
 
         // Selected Freq Marker
+        waves.markLit(ctx, f => (f - startF) / freqRange * w, yZero);
+
         const selX = ((state.selectedFrequency - startF) / freqRange) * w;
         if (selX >= 0 && selX <= w) {
             ctx.beginPath();
@@ -1528,55 +1353,6 @@ function drawSpline(ctx, pts, useSmoothing) {
 // ----------------------------------------------------
 // PREVIEW UTILS
 // ----------------------------------------------------
-function drawEnvelopePreview(canvas, comp) {
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
-    const r = canvas.getBoundingClientRect();
-    canvas.width = r.width * dpr;
-    canvas.height = r.height * dpr;
-    ctx.scale(dpr, dpr);
-    const w = r.width,
-        h = r.height;
-    ctx.clearRect(0, 0, w, h);
-    
-    // Background Line
-    ctx.beginPath();
-    ctx.strokeStyle = C.border;
-    ctx.moveTo(0, h);
-    ctx.lineTo(w, h);
-    ctx.stroke();
-
-    // Enveloped Wave Preview (Transparent Light Blue)
-    ctx.beginPath();
-    ctx.strokeStyle = fade(C.accent, 0.35);
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= w; x++) {
-        const t = x / w;
-        const env = getEnvelopeValue(t, comp.envelopeType, comp.envelopeParams);
-        const carrier = getWaveValue(t, comp.freq, comp.phase || 0, comp.waveType || 'sine');
-        const val = Math.abs(carrier) * env; 
-        const y = h - (val * h * 0.9) - 2;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-
-    // Envelope Curve
-    ctx.beginPath();
-    ctx.strokeStyle = C.accent;
-    ctx.lineWidth = 2;
-    for (let i = 0; i <= 100; i++) {
-        const t = i / 100;
-        const val = getEnvelopeValue(t, comp.envelopeType, comp.envelopeParams);
-        const x = t * w;
-        const y = h - (val * h * 0.9) - 2;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-}
-
 // ----------------------------------------------------
 // SPECTROGRAM DRAWING
 // ----------------------------------------------------
@@ -1809,25 +1585,6 @@ function setupListeners() {
         elements.chirpRateSlider.addEventListener('input', (e) => {
             state.chirpRate = parseFloat(e.target.value);
             elements.chirpRateDisplay.innerText = state.chirpRate;
-            saveState();
-        });
-    }
-
-    elements.addComponentBtn.addEventListener('click', () => {
-        state.components.push(new SignalComponent(1, 1.0));
-        renderComponentsUI();
-        saveState();
-    });
-    
-    const addChirpBtn = document.getElementById('add-chirp-btn');
-    if(addChirpBtn) {
-        addChirpBtn.addEventListener('click', () => {
-            const c = new SignalComponent(1, 1.0);
-            c.isChirp = true;
-            c.freqStart = 2; // Default start
-            c.freqEnd = 10;  // Default end
-            state.components.push(c);
-            renderComponentsUI();
             saveState();
         });
     }
@@ -2199,36 +1956,7 @@ function generateAudioBuffer() {
     for (let i = 0; i < totalSamples; i++) {
         const t = i / sr; // Audio Time
         let val = 0;
-        state.components.forEach(comp => {
-            const startTime = (comp.startTime !== undefined) ? comp.startTime : 0;
-            const endTime = (comp.endTime !== undefined) ? comp.endTime : duration;
-            
-            if (t < startTime || t > endTime) {
-                return;
-            }
-
-            let compVal = 0;
-            const dur = endTime - startTime;
-
-            if (comp.isChirp) {
-                if (dur > 0.0001) {
-                     const dt = t - startTime;
-                     const k = (comp.freqEnd - comp.freqStart) / dur;
-                     const phase = 2 * Math.PI * (comp.freqStart * K * dt + 0.5 * k * K * dt * dt) + (comp.phase || 0);
-                     compVal = comp.amp * Math.cos(phase);
-                }
-            } else {
-                compVal = comp.amp * getWaveValue(t, comp.freq * K, comp.phase || 0, comp.waveType || 'sine');
-            }
-
-            // Apply envelope if parameters exist
-            if (comp.envelopeParams && dur > 0.01) {
-                const tNorm = (t - startTime) / dur;
-                compVal *= getEnvelopeValue(tNorm, comp.envelopeType, comp.envelopeParams);
-            }
-            
-            val += compVal;
-        });
+        for (const comp of state.components) val += waveAt(comp, t, true, K);
         data[i] = Math.tanh(val * 0.5) * state.masterVolume;
     }
     return buffer;
@@ -2258,11 +1986,8 @@ window.importComponents = (input) => {
         try {
             const data = JSON.parse(e.target.result);
             if (Array.isArray(data)) {
-                state.components = data.map(c => {
-                    if (!c.id) c.id = Math.random().toString(36).substr(2, 9);
-                    return c;
-                });
-                renderComponentsUI();
+                state.components = data.map(readWave);
+                waves.render();
                 saveState();
             }
         } catch (err) { alert(err.message); }
@@ -2272,92 +1997,10 @@ window.importComponents = (input) => {
 };
 
 
-function drawComponentPreview(canvas, comp) {
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
-    const r = canvas.getBoundingClientRect();
-    canvas.width = r.width * dpr;
-    canvas.height = r.height * dpr;
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, r.width, r.height);
-    ctx.beginPath();
-    ctx.strokeStyle = C.muted;
-    ctx.lineWidth = 1.25;
-    for (let x = 0; x <= r.width; x++) {
-        const t = (x / r.width) * 1.0;
-        let val = 0;
-        if(comp.isChirp) {
-             const k = (comp.freqEnd - comp.freqStart) / 1.0; 
-             const phase = 2 * Math.PI * (comp.freqStart * t + 0.5 * k * t * t) + (comp.phase || 0);
-             val = comp.amp * Math.cos(phase);
-        } else {
-             val = comp.amp * getWaveValue(t, comp.freq, comp.phase || 0, comp.waveType || 'sine');
-        }
-        ctx.lineTo(x, r.height / 2 - (val / 2.5) * (r.height / 2));
-    }
-    ctx.stroke();
-}
-
-function drawCollapsedPreview(canvas, comp) {
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
-    const r = canvas.getBoundingClientRect();
-    canvas.width = r.width * dpr;
-    canvas.height = r.height * dpr;
-    ctx.scale(dpr, dpr);
-    const w = r.width;
-    const h = r.height;
-    ctx.clearRect(0, 0, w, h);
-
-    ctx.beginPath();
-    ctx.strokeStyle = C.accent;
-    ctx.lineWidth = 1.5;
-    
-    // Draw 0 to 5s timeline
-    const MAX = 5.0;
-    const yBase = h / 2;
-    const yScale = h / 2.5; 
-    
-    for (let i = 0; i <= w; i++) {
-        const t = (i / w) * MAX;
-        let val = 0;
-        
-        // Time Constraint & Envelope Logic
-        if (t >= comp.startTime && t <= comp.endTime) {
-            const duration = comp.endTime - comp.startTime;
-            let env = 1;
-            if (duration > 0.01) {
-                const tNorm = (t - comp.startTime) / duration;
-                env = getEnvelopeValue(tNorm, comp.envelopeType, comp.envelopeParams);
-            }
-            
-            let carrier = 0;
-            if(comp.isChirp) {
-                const dt = t - comp.startTime;
-                if(duration > 0.0001) {
-                     const k = (comp.freqEnd - comp.freqStart) / duration;
-                     const phase = 2 * Math.PI * (comp.freqStart * dt + 0.5 * k * dt * dt) + (comp.phase || 0);
-                     carrier = Math.cos(phase);
-                }
-            } else {
-                carrier = getWaveValue(t, comp.freq, comp.phase || 0, comp.waveType || 'sine');
-            }
-            val = carrier * env * comp.amp;
-        }
-        
-        const y = yBase - val * yScale;
-        if (i === 0) ctx.moveTo(i, y);
-        else ctx.lineTo(i, y);
-    }
-    ctx.stroke();
-}
-
 init();
 
 function redrawPreviews() {
-    renderComponentsUI();
+    waves.render();
     drawWindowPreview();
 }
 onTheme = redrawPreviews;

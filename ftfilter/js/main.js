@@ -21,6 +21,12 @@ class SignalComponent {
     }
 }
 
+// A saved wave, with whatever it lacks
+function readWave(saved) {
+    const comp = new SignalComponent(1, 1);
+    return Object.assign(comp, saved, { id: saved.id || comp.id, envelopeType: saved.envelopeType || 'adsr', envelopeParams: { ...comp.envelopeParams, ...saved.envelopeParams } });
+}
+
 const state = {
     components: [
         new SignalComponent(2, 1.0),
@@ -48,10 +54,6 @@ const state = {
 
 const elements = {
     componentsContainer: document.getElementById('components-container'),
-    componentsToggle: document.getElementById('components-toggle'),
-    componentsWrapper: document.getElementById('components-wrapper'),
-    addComponentBtn: document.getElementById('add-component-btn'),
-    addChirpBtn: document.getElementById('add-chirp-btn'),
     filterWidthSlider: document.getElementById('filter-width-slider'),
     filterCenterSlider: document.getElementById('filter-center-slider'),
     filterCenterDisplay: document.getElementById('filter-center-display'),
@@ -89,7 +91,7 @@ function updateToggleUI() {
 window.setSignalMode = (mode) => {
     state.signalMode = mode;
     updateToggleUI();
-    renderComponentsUI();
+    waves.render();
     saveState();
 };
 
@@ -124,27 +126,7 @@ function loadState() {
     if (saved) {
         try {
             const parsed = JSON.parse(saved);
-            state.components = parsed.components.map(c => {
-                const n = new SignalComponent(c.freq, c.amp);
-                n.id = c.id;
-                if (c.phase !== undefined) n.phase = c.phase;
-                if (c.waveType !== undefined) n.waveType = c.waveType;
-                // Restore new params
-                if (c.startTime !== undefined) n.startTime = c.startTime;
-                if (c.endTime !== undefined) n.endTime = c.endTime;
-                if (c.envelopeType) n.envelopeType = c.envelopeType;
-                if (c.envelopeParams) {
-                    // Merge params to ensure new defaults (like square) are present
-                    n.envelopeParams = {
-                        ...n.envelopeParams,
-                        ...c.envelopeParams
-                    };
-                }
-                if (c.isChirp) n.isChirp = true;
-                if (c.freqStart !== undefined) n.freqStart = c.freqStart;
-                if (c.freqEnd !== undefined) n.freqEnd = c.freqEnd;
-                return n;
-            });
+            state.components = parsed.components.map(readWave);
             if (parsed.filterCenter !== undefined) state.filterCenter = parsed.filterCenter;
             if (parsed.filterWidth !== undefined) state.filterWidth = parsed.filterWidth;
             if (parsed.timeBase !== undefined) state.timeBase = parsed.timeBase;
@@ -236,24 +218,6 @@ function setupListeners() {
         });
     }
 
-    elements.addComponentBtn.addEventListener('click', () => {
-        state.components.push(new SignalComponent(1, 1.0));
-        renderComponentsUI();
-        saveState();
-    });
-
-    if (elements.addChirpBtn) {
-        elements.addChirpBtn.addEventListener('click', () => {
-            const c = new SignalComponent(1, 1.0);
-            c.isChirp = true;
-            c.freqStart = 2;
-            c.freqEnd = 10;
-            state.components.push(c);
-            renderComponentsUI();
-            saveState();
-        });
-    }
-
     elements.axisToggle.addEventListener('change', (e) => {
         state.showAxis = e.target.checked;
         saveState();
@@ -304,7 +268,7 @@ function setupListeners() {
         updateFilterUI();
         updateDisplaySliders();
 
-        renderComponentsUI();
+        waves.render();
     });
 
     // Interaction on frequency canvas (freqCanvas logic remains the same)
@@ -360,402 +324,9 @@ function updateFilterUI() {
     document.getElementById('filter-width-display').innerText = state.filterWidth.toFixed(1) + " Hz";
 }
 
-function renderComponentsUI() {
-    elements.componentsContainer.innerHTML = '';
-
-    const timed = state.signalMode === 'real';
-    state.components.forEach((comp, index) => {
-        const el = document.createElement('div');
-        el.className = 'component-row';
-        if (comp.isChirp && !timed) {
-            el.style.opacity = '0.4';
-            el.title = 'Chirps are only heard and drawn in a real signal';
-        }
-        el.innerHTML = componentHTML(comp, index, timed);
-        elements.componentsContainer.appendChild(el);
-
-        if (comp.collapsed) {
-            drawCollapsedPreview(document.getElementById(`col-prev-${comp.id}`), comp);
-        } else {
-            // Draw Previews
-            drawComponentPreview(document.getElementById(`preview-${comp.id}`), comp);
-            if (state.signalMode === 'real') {
-                drawEnvelopePreview(document.getElementById(`env-prev-${comp.id}`), comp);
-            }
-            drawCollapsedPreview(document.getElementById(`exp-col-prev-${comp.id}`), comp);
-        }
-    });
-}
-
 // Logic Helpers
-window.updateComponent = (id, key, value) => {
-    const comp = state.components.find(x => x.id === id);
-    if (!comp) return;
-
-    comp[key] = parseFloat(value);
-
-    // Update Value Display
-    let valId = '';
-    if (key === 'freq') valId = `f-val-${id}`;
-    if (key === 'amp') valId = `a-val-${id}`;
-    if (key === 'phase') valId = `p-val-${id}`;
-    if (key === 'freqStart') valId = `fs-val-${id}`;
-    if (key === 'freqEnd') valId = `fe-val-${id}`;
-
-    const valEl = document.getElementById(valId);
-    if (valEl) {
-        let suffix = '';
-        if (key.includes('freq')) suffix = ' Hz';
-        if (key === 'phase') suffix = ' rad';
-        if (key === 'phase') valEl.innerText = comp[key].toFixed(2) + suffix;
-        else valEl.innerText = comp[key] + suffix;
-    }
-
-    saveState();
-
-    // Update Previews
-    const prevCanvas = document.getElementById(`preview-${id}`);
-    if (prevCanvas) drawComponentPreview(prevCanvas, comp);
-    
-    const expCollCanvas = document.getElementById(`exp-col-prev-${id}`);
-    if (expCollCanvas) drawCollapsedPreview(expCollCanvas, comp);
-    
-    const collCanvas = document.getElementById(`col-prev-${id}`);
-    if (collCanvas) drawCollapsedPreview(collCanvas, comp);
-
-    const envCanvas = document.getElementById(`env-prev-${id}`);
-    if (envCanvas && state.signalMode === 'real') drawEnvelopePreview(envCanvas, comp);
-};
-
-window.setWaveType = (id, type) => {
-    const comp = state.components.find(x => x.id === id);
-    if (comp) {
-        comp.waveType = type;
-        renderComponentsUI();
-        saveState();
-    }
-};
-
-window.setEnvelopeType = (id, type) => {
-    const comp = state.components.find(x => x.id === id);
-    if (comp) {
-        comp.envelopeType = type;
-        if (!comp.envelopeParams) comp.envelopeParams = {};
-        if (!comp.envelopeParams.gaussian) comp.envelopeParams.gaussian = { center: 0.5, width: 0.2 };
-        if (!comp.envelopeParams.adsr) comp.envelopeParams.adsr = { a: 0.1, d: 0.1, s: 0.5, r: 0.2 };
-
-        renderComponentsUI();
-        saveState();
-    }
-};
-
-window.updateEnvParam = (id, type, key, value) => {
-    const comp = state.components.find(x => x.id === id);
-    if (comp && comp.envelopeParams[type]) {
-        comp.envelopeParams[type][key] = parseFloat(value);
-        saveState();
-
-        // Update Previews
-        const envCanvas = document.getElementById(`env-prev-${id}`);
-        if (envCanvas) drawEnvelopePreview(envCanvas, comp);
-        const expCollCanvas = document.getElementById(`exp-col-prev-${id}`);
-        if (expCollCanvas) drawCollapsedPreview(expCollCanvas, comp);
-        const collCanvas = document.getElementById(`col-prev-${id}`);
-        if (collCanvas) drawCollapsedPreview(collCanvas, comp);
-        const prevCanvas = document.getElementById(`preview-${id}`);
-        if (prevCanvas && state.signalMode === 'real') drawComponentPreview(prevCanvas, comp);
-    }
-};
-
-window.updateTimeConstraint = (id, type, value) => {
-    const comp = state.components.find(c => c.id === id);
-    if (!comp) return;
-
-    value = parseFloat(value);
-
-    // Pushing Logic: allow start to push end, and vice versa
-    if (type === 'start') {
-        if (value >= comp.endTime) {
-            // Push end time forward
-            comp.endTime = Math.min(value + 0.1, 5.0); // MAX_DURATION 5.0 hardcoded here
-            // If hit max duration, clamp start value to maintain diff
-            if (comp.endTime === 5.0) {
-                if (value > 4.9) value = 4.9;
-            }
-        }
-        comp.startTime = value;
-    } else {
-        // End slider
-        if (value <= comp.startTime) {
-            // Push start time back
-            comp.startTime = Math.max(value - 0.1, 0);
-            // If hit min duration, clamp end value
-            if (comp.startTime === 0) {
-                if (value < 0.1) value = 0.1;
-            }
-        }
-        comp.endTime = value;
-    }
-
-    // OPTIMIZED UPDATE: Do NOT re-render UI. Update elements manually.
-    const previewCanvas = document.getElementById(`preview-${comp.id}`);
-    if (previewCanvas) {
-        const wrapper = previewCanvas.closest('.component-row');
-        if (wrapper) {
-            const trackFill = wrapper.querySelector('.double-slider-fill');
-            const inputs = wrapper.querySelectorAll('.double-slider-input');
-
-            // Update Fill
-            const MAX = 5.0;
-            const left = (comp.startTime / MAX) * 100;
-            const width = ((comp.endTime - comp.startTime) / MAX) * 100;
-            if (trackFill) {
-                trackFill.style.left = left + '%';
-                trackFill.style.width = width + '%';
-            }
-
-            // Update Input Values if pushed (sync sibling)
-            if (inputs.length === 2) {
-                if (type === 'start') inputs[1].value = comp.endTime;
-                else inputs[0].value = comp.startTime;
-            }
-
-            // Update Label Text
-            const label = document.getElementById(`time-label-${comp.id}`);
-            if (label) {
-                label.innerHTML = `${comp.startTime.toFixed(1)}–${comp.endTime.toFixed(1)} s`;
-            }
-        }
-    }
-    
-    drawCollapsedPreview(document.getElementById(`col-prev-${comp.id}`), comp);
-    drawCollapsedPreview(document.getElementById(`exp-col-prev-${comp.id}`), comp);
-    const prevCanvas = document.getElementById(`preview-${comp.id}`);
-    if (prevCanvas) drawComponentPreview(prevCanvas, comp);
-
-    saveState();
-};
-
-window.toggleCollapse = (id) => {
-    const c = state.components.find(x => x.id === id);
-    if (c) {
-        c.collapsed = !c.collapsed;
-        renderComponentsUI();
-        saveState();
-    }
-};
-
-function drawCollapsedPreview(canvas, comp) {
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
-    const r = canvas.getBoundingClientRect();
-    if (canvas.width !== Math.round(r.width * dpr)) {
-        canvas.width = r.width * dpr;
-        canvas.height = r.height * dpr;
-    }
-    ctx.resetTransform(); // FIX: Reset before scaling to prevent accumulation
-    ctx.scale(dpr, dpr);
-    const w = r.width;
-    const h = r.height;
-    ctx.clearRect(0, 0, w, h);
-
-    ctx.beginPath();
-    ctx.strokeStyle = C.accent;
-    ctx.lineWidth = 1.5;
-
-    // Draw 0 to 5s timeline
-    const MAX = 5.0;
-    const yBase = h / 2;
-    const yScale = h / 2.5;
-
-    for (let i = 0; i <= w; i++) {
-        const t = (i / w) * MAX;
-        let val = 0;
-
-        // Time Constraint & Envelope Logic similar to signal gen
-        // FTFilter has signalMode. If complex, envelopes might not apply? 
-        // User said "taking into account the time constrait" which usually implies Real mode in FTFilter.
-        // But let's assume if signalMode is 'real' we apply constraints. If 'complex', we might just show raw wave?
-        // FTFilter usually forces meaningful envelopes only in Real mode.
-        // However, the collapsed state might exist in both modes.
-        // Let's stick to the logic: if Real mode, apply constraints.
-
-        if (state.signalMode === 'real') {
-            if (t >= comp.startTime && t <= comp.endTime) {
-                const duration = comp.endTime - comp.startTime;
-                let env = 1;
-                if (duration > 0.01) {
-                    const tNorm = (t - comp.startTime) / duration;
-                    env = getEnvelopeValue(tNorm, comp.envelopeType, comp.envelopeParams);
-                }
-
-                let carrier = 0;
-                if (comp.isChirp) {
-                    const k = (comp.freqEnd - comp.freqStart) / (duration || 1);
-                    const dt = t - comp.startTime;
-                    const phase = 2 * Math.PI * (comp.freqStart * dt + 0.5 * k * dt * dt) + (comp.phase || 0);
-                    carrier = Math.cos(phase);
-                } else {
-                    carrier = getWaveValue(t, comp.freq, comp.phase || 0, comp.waveType || 'sine');
-                }
-                val = carrier * env * comp.amp;
-            }
-        } else {
-            // Complex mode
-            if (comp.isChirp) {
-                val = 0; // Transparent implies inactive? User said "added to signal only when real...". 
-                // So effectively 0 in complex mode.
-            } else {
-                const carrier = getWaveValue(t, comp.freq, comp.phase || 0, comp.waveType || 'sine');
-                val = carrier * comp.amp;
-            }
-        }
-
-        const y = yBase - val * yScale;
-
-        if (i === 0) ctx.moveTo(i, y);
-        else ctx.lineTo(i, y);
-    }
-    ctx.stroke();
-}
-
 // DELETED DUPLICATE setEnvelopeType and updateEnvParam
 // They are correctly defined above around lines 603 and 616.
-
-function drawEnvelopePreview(canvas, comp) {
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
-    // Resize check standard
-    const rect = canvas.getBoundingClientRect();
-    if (canvas.width !== Math.round(rect.width * dpr)) {
-        canvas.width = Math.round(rect.width * dpr);
-        canvas.height = Math.round(rect.height * dpr);
-    }
-    ctx.resetTransform();
-    ctx.scale(dpr, dpr);
-
-    const w = rect.width;
-    const h = rect.height;
-    ctx.clearRect(0, 0, w, h);
-
-    // Background Line
-    ctx.beginPath();
-    ctx.strokeStyle = C.border;
-    ctx.moveTo(0, h); ctx.lineTo(w, h);
-    ctx.moveTo(0, 0); ctx.lineTo(w, 0);
-    ctx.stroke();
-
-    // Enveloped Wave Preview (Transparent Light Blue)
-    // Matches fourier3d style
-    ctx.beginPath();
-    ctx.strokeStyle = fade(C.accent, 0.35);
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= w; i++) {
-        const tNorm = i / w; // 0 to 1
-        const env = getEnvelopeValue(tNorm, comp.envelopeType, comp.envelopeParams);
-
-        // Chirp Preview Logic
-        const t = tNorm; // 1s preview
-        let carrier = 0;
-        if (comp.isChirp) {
-            const k = (comp.freqEnd - comp.freqStart) / 1.0;
-            const phase = 2 * Math.PI * (comp.freqStart * t + 0.5 * k * t * t) + (comp.phase || 0);
-            carrier = Math.cos(phase);
-        } else {
-            carrier = getWaveValue(t, comp.freq, comp.phase || 0, comp.waveType || 'sine');
-        }
-
-        const val = Math.abs(carrier) * env;
-
-        const y = h - (val * h * 0.9) - 2;
-        if (i === 0) ctx.moveTo(i, y); else ctx.lineTo(i, y);
-    }
-    ctx.stroke();
-
-    // Envelope Curve
-    ctx.beginPath();
-    ctx.strokeStyle = C.accent;
-    ctx.lineWidth = 2;
-
-    const samples = 100;
-    for (let i = 0; i <= samples; i++) {
-        const tNorm = i / samples;
-        const val = getEnvelopeValue(tNorm, comp.envelopeType, comp.envelopeParams);
-
-        const x = tNorm * w;
-        const y = h - (val * h * 0.9) - 2; // Margin
-
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-}
-
-function getEnvelopeValue(tNorm, type, params) {
-    if (type === 'gaussian') {
-        const p = params.gaussian;
-        const num = Math.pow(tNorm - p.center, 2);
-        const den = 2 * Math.pow(p.width, 2);
-        return Math.exp(-num / den);
-    } else if (type === 'hann') {
-        return 0.5 * (1 - Math.cos(2 * Math.PI * tNorm));
-    } else if (type === 'square') {
-        return 1.0;
-    } else {
-        const p = params.adsr;
-        const t = tNorm; // alias
-        if (t < p.a) {
-            return t / p.a;
-        }
-        else if (t < p.a + p.d) {
-            const tDec = t - p.a;
-            const prog = tDec / p.d;
-            return 1 - prog * (1 - p.s);
-        }
-        else if (t < 1.0 - p.r) {
-            return p.s;
-        }
-        else {
-            const tRel = t - (1.0 - p.r);
-            const prog = tRel / p.r;
-            return Math.max(0, p.s * (1 - prog));
-        }
-    }
-}
-
-function drawComponentPreview(canvas, comp) {
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
-    const r = canvas.getBoundingClientRect();
-    canvas.width = r.width * dpr;
-    canvas.height = r.height * dpr;
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, r.width, r.height);
-    ctx.beginPath();
-    ctx.strokeStyle = C.muted;
-    ctx.lineWidth = 1.25;
-    for (let x = 0; x <= r.width; x++) {
-        const t = (x / r.width) * 1.0;
-        let val = 0;
-        if(comp.isChirp) {
-             const k = (comp.freqEnd - comp.freqStart) / 1.0; 
-             const phase = 2 * Math.PI * (comp.freqStart * t + 0.5 * k * t * t) + (comp.phase || 0);
-             val = comp.amp * Math.cos(phase);
-        } else {
-             val = comp.amp * getWaveValue(t, comp.freq, comp.phase || 0, comp.waveType || 'sine');
-        }
-        ctx.lineTo(x, r.height / 2 - (val / 2.5) * (r.height / 2));
-    }
-    ctx.stroke();
-}
-
-window.removeComponent = (index) => {
-    state.components.splice(index, 1);
-    renderComponentsUI();
-    saveState();
-};
 
 // Removed duplicate updateComponent
 // window.updateComponent is handled above around line 555 now.
@@ -768,40 +339,6 @@ window.removeComponent = (index) => {
 // The calls in HTML are `updateComponent('${comp.id}', 'freqStart', this.value)`.
 // Both serve the same purpose.
 // I'll delete this one to respect the one I just edited at 555-ish.
-
-window.setWaveType = (id, type) => {
-    const comp = state.components.find(c => c.id === id);
-    if (comp) {
-        comp.waveType = type;
-        renderComponentsUI();
-        saveState();
-    }
-};
-
-function getWaveValue(t, freq, phase, type) {
-    const angle = 2 * Math.PI * freq * t + phase;
-    switch (type) {
-        case 'square':
-            return Math.sign(Math.cos(angle));
-        case 'triangle':
-            // Triangle wave from -1 to 1
-            // 2/PI * asin(sin(angle)) gives triangle phase shifted.
-            // Let's usestandard: 4 * abs(t * f + phase/(2PI) - floor(... + 0.75) ) ...
-            // Easier: 2/PI * asin(sin(angle)) is valid but is just one phase.
-            // Let's use:
-            // 2 * Math.abs(2 * ((freq * t + phase / (2 * Math.PI)) % 1 + 1) % 1 - 0.5) - 1 ?? No to complicated.
-            // Using asin(cos(x)) is standard triangle.
-            return (2 / Math.PI) * Math.asin(Math.cos(angle));
-        case 'sawtooth':
-            // 2 * ( (angle / 2PI) - floor(angle/2PI + 0.5) )
-            // Note: angle = 2*PI*f*t + phase
-            const normAngle = (freq * t + phase / (2 * Math.PI));
-            return 2 * (normAngle - Math.floor(normAngle + 0.5));
-        case 'sine':
-        default:
-            return Math.cos(angle);
-    }
-}
 
 // FFT Implementation (Simple Radix-2 DIT)
 function fft(data) {
@@ -883,43 +420,7 @@ function animate() {
         const t = i / state.sampleRate;
         let val = 0;
 
-        state.components.forEach(comp => {
-            let compVal = 0;
-
-            if (comp.isChirp) {
-                if (state.signalMode === 'real') {
-                    if (t >= comp.startTime && t <= comp.endTime) {
-                        const duration = comp.endTime - comp.startTime;
-                        const dt = t - comp.startTime;
-                        if (duration > 0.0001) {
-                            const k = (comp.freqEnd - comp.freqStart) / duration;
-                            const phase = 2 * Math.PI * (comp.freqStart * dt + 0.5 * k * dt * dt) + (comp.phase || 0);
-                            let env = 1;
-                            const tNorm = dt / duration;
-                            env = getEnvelopeValue(tNorm, comp.envelopeType, comp.envelopeParams);
-
-                            compVal = comp.amp * Math.cos(phase) * env;
-                        }
-                    }
-                }
-            } else {
-                compVal = comp.amp * getWaveValue(t, comp.freq, comp.phase || 0, comp.waveType || 'sine');
-
-                if (state.signalMode === 'real') {
-                    if (t < comp.startTime || t > comp.endTime) {
-                        compVal = 0;
-                    } else {
-                        const duration = comp.endTime - comp.startTime;
-                        if (duration > 0.01) {
-                            const tNorm = (t - comp.startTime) / duration;
-                            const env = getEnvelopeValue(tNorm, comp.envelopeType, comp.envelopeParams);
-                            compVal *= env;
-                        }
-                    }
-                }
-            }
-            val += compVal;
-        });
+        for (const comp of state.components) val += waveAt(comp, t, timed());
         signalData.push({ re: val, im: 0 });
         timeData.push({ t, val });
     }
@@ -1088,6 +589,7 @@ function drawSpectrum(ctx, data, N) {
         ctx.fillStyle = inWindow ? C.accent : C.muted;
         ctx.fillRect(x, base - barH, Math.max(1, barWidth - 0.5), barH);
     }
+    waves.markLit(ctx, f => f / maxFreq * w, base);
 
     ctx.translate(-0.5, -0.5);
 }
@@ -1170,45 +672,7 @@ function generateAudioBuffer(type) {
         for (let i = 0; i < totalSamples; i++) {
             const t = i / sr; // Audio Time
             let val = 0;
-            state.components.forEach(comp => {
-                let compVal = 0;
-
-                if (comp.isChirp) {
-                    // Chirp Audio
-                    if (state.signalMode === 'real') {
-                        if (t >= comp.startTime && t <= comp.endTime) {
-                            const dur = comp.endTime - comp.startTime;
-                            const dt = t - comp.startTime;
-                            if (dur > 0.0001) {
-                                const k = (comp.freqEnd - comp.freqStart) / dur;
-                                // Scale frequencies by K? NO, "freq * K" is done in getWaveValue.
-                                // We should scale start/end freq by K too.
-                                const phase = 2 * Math.PI * (comp.freqStart * K * dt + 0.5 * k * K * dt * dt) + (comp.phase || 0);
-                                // Envelope
-                                const tNorm = dt / dur;
-                                const env = getEnvelopeValue(tNorm, comp.envelopeType, comp.envelopeParams);
-                                compVal = comp.amp * Math.cos(phase) * env;
-                            }
-                        }
-                    }
-                } else {
-                    // Use getWaveValue with Audio Frequency (freq * K) and original phase
-                    compVal = comp.amp * getWaveValue(t, comp.freq * K, comp.phase || 0, comp.waveType || 'sine');
-
-                    if (state.signalMode === 'real') {
-                        if (t < comp.startTime || t > comp.endTime) {
-                            compVal = 0;
-                        } else {
-                            const dur = comp.endTime - comp.startTime;
-                            if (dur > 0.01) {
-                                const tNorm = (t - comp.startTime) / dur;
-                                compVal *= getEnvelopeValue(tNorm, comp.envelopeType, comp.envelopeParams);
-                            }
-                        }
-                    }
-                }
-                val += compVal;
-            });
+            for (const comp of state.components) val += waveAt(comp, t, timed(), K);
             data[i] = Math.tanh(val * 0.5) * state.masterVolume;
         }
     } else {
@@ -1218,7 +682,7 @@ function generateAudioBuffer(type) {
         // 1. Pre-calculate active harmonics for each component
         const activeHarmonics = [];
         state.components.forEach(comp => {
-            if (comp.isChirp) return; // Skip chirps for reconstructed audio (additive synthesis model)
+            if (comp.isChirp || comp.off) return; // Skip chirps for reconstructed audio (additive synthesis model)
             
             // Get harmonic series (up to Nyquist of Audio Rate)
             const nyquist = sr / 2;
@@ -1345,17 +809,8 @@ window.importComponents = (input) => {
             const data = JSON.parse(e.target.result);
             if (Array.isArray(data)) {
                 // Compatible import logic
-                state.components = data.map(c => {
-                    const n = new SignalComponent(c.freq || 1, c.amp || 1, c.phase || 0, c.waveType || 'sine');
-                    n.id = c.id || Math.random().toString(36).substr(2, 9);
-                    // Real mode params restoration
-                    if (c.startTime !== undefined) n.startTime = c.startTime;
-                    if (c.endTime !== undefined) n.endTime = c.endTime;
-                    if (c.envelopeType) n.envelopeType = c.envelopeType;
-                    if (c.envelopeParams) n.envelopeParams = c.envelopeParams;
-                    return n;
-                });
-                renderComponentsUI();
+                state.components = data.map(readWave);
+                waves.render();
                 saveState();
             } else {
                 alert("Invalid file format: format needs to be an array of component objects.");
@@ -1480,6 +935,8 @@ function drawSignalNew(ctx, data, isRecon, pbTime = null) {
         ctx.translate(-0.5, -0.5);
         return;
     }
+
+    if (!isRecon) waves.drawLit(ctx, t => (t - tStart) / tRange * w, v => h / 2 - v * scaleY, tStart, tEnd, w);
 
     ctx.beginPath();
     ctx.strokeStyle = isRecon ? C.accent : C.ink;
@@ -1673,13 +1130,23 @@ function updateDisplaySliders() {
     }
 }
 
+const timed = () => state.signalMode === 'real';
+const waves = wavesPanel({
+    root: elements.componentsContainer,
+    get: () => state.components,
+    set: all => { state.components = all; },
+    make: (freq, amp) => new SignalComponent(freq, amp),
+    changed: saveState,
+    timed
+});
+
 function init() {
     setupCanvasInteractions(elements.canvases.signal);
     setupCanvasInteractions(elements.canvases.recon);
 
     loadState();
     updateToggleUI();
-    renderComponentsUI();
+    waves.render();
     setupListeners();
     updateDisplaySliders(); // Init Sync
 
@@ -1692,16 +1159,16 @@ function toggleSidebar() {
     const hidden = document.body.classList.toggle('sidebar-collapsed');
     controlsIcon();
     saveState();
-    if (!hidden) renderComponentsUI(); // draws the small previews again
+    if (!hidden) waves.render(); // draws the small previews again
 }
 controlsIcon();
 updateFilterUI();
-onTheme = renderComponentsUI;
+onTheme = waves.render;
 
 // The small previews are drawn once, so draw them again when the panel changes width or reappears
 let panelWidth = 0;
 new ResizeObserver(([entry]) => {
     const width = Math.round(entry.contentRect.width);
-    if (width && width !== panelWidth) renderComponentsUI();
+    if (width && width !== panelWidth) waves.render();
     panelWidth = width;
 }).observe(elements.componentsContainer);

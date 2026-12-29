@@ -17,7 +17,7 @@ readColours();
 
 function readColours() {
     const css = getComputedStyle(document.documentElement);
-    for (const name of ['bg', 'border', 'muted', 'ink', 'accent', 'second']) C[name] = css.getPropertyValue('--' + name).trim();
+    for (const name of ['bg', 'border', 'muted', 'ink', 'accent', 'second', 'thumb']) C[name] = css.getPropertyValue('--' + name).trim();
 }
 
 function rgb(hex) {
@@ -77,66 +77,6 @@ function controlsIcon() {
 // Buttons of which one is chosen
 function press(id, on) {
     document.getElementById(id)?.setAttribute('aria-pressed', on);
-}
-
-// Rows of the controls panel: label, control, value
-function componentSlider(comp, label, valueId, prop, value, text, min, max, step) {
-    return `<label class="row"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${value}" oninput="updateComponent('${comp.id}', '${prop}', this.value)"><span class="val" id="${valueId}-${comp.id}">${text}</span></label>`;
-}
-
-function choiceRow(label, handler, id, current, options) {
-    const buttons = Object.entries(options).map(([key, text]) =>
-        `<button type="button" class="btn" aria-pressed="${key === current}" onclick="${handler}('${id}', '${key}')">${text}</button>`).join('');
-    return `<div class="row"><span>${label}</span><div class="choice">${buttons}</div></div>`;
-}
-
-function getEnvelopeControls(comp) {
-    const type = comp.envelopeType || 'adsr';
-    const params = comp.envelopeParams[type];
-    const row = (label, key, min, max) => `<label class="row"><span>${label}</span><input type="range" min="${min}" max="${max}" step="0.01" value="${params[key]}" oninput="this.nextElementSibling.textContent = Number(this.value).toFixed(2); updateEnvParam('${comp.id}', '${type}', '${key}', this.value)"><span class="val">${Number(params[key]).toFixed(2)}</span></label>`;
-    if (type === 'gaussian') return row('centre', 'center', 0, 1) + row('width', 'width', 0.05, 0.5);
-    if (type === 'adsr') return row('attack', 'a', 0, 1) + row('decay', 'd', 0, 1) + row('sustain', 's', 0, 1) + row('release', 'r', 0, 1);
-    return '';
-}
-
-// One wave or chirp in the panel. Without "timed" it lasts forever and has no envelope
-function componentHTML(comp, index, timed = true) {
-    return `
-    <div class="component-head">
-        <span>${comp.isChirp ? 'Chirp' : 'Wave'} ${index + 1}</span>
-        <button type="button" class="icon-btn" aria-label="${comp.collapsed ? 'Expand' : 'Collapse'}" onclick="window.toggleCollapse('${comp.id}')">
-            <svg class="ic ${comp.collapsed ? '' : 'flip'}"><use href="#i-down"></use></svg>
-        </button>
-        <button type="button" class="icon-btn" aria-label="Remove" onclick="removeComponent(${index})">
-            <svg class="ic"><use href="#i-close"></use></svg>
-        </button>
-    </div>
-    <canvas class="wave-prev" id="${comp.collapsed ? 'col-prev' : 'exp-col-prev'}-${comp.id}"></canvas>
-    ${comp.collapsed ? '' : `
-        ${comp.isChirp ? `
-            ${componentSlider(comp, 'from', 'fs-val', 'freqStart', comp.freqStart, `${comp.freqStart} Hz`, 0.5, 50, 0.5)}
-            ${componentSlider(comp, 'to', 'fe-val', 'freqEnd', comp.freqEnd, `${comp.freqEnd} Hz`, 0.5, 50, 0.5)}
-        ` : `
-            ${choiceRow('shape', 'setWaveType', comp.id, comp.waveType || 'sine', { sine: 'Sine', square: 'Square', triangle: 'Tri', sawtooth: 'Saw' })}
-            ${componentSlider(comp, 'frequency', 'f-val', 'freq', comp.freq, `${comp.freq} Hz`, 0.5, 50, 0.5)}
-        `}
-        ${componentSlider(comp, 'amplitude', 'a-val', 'amp', comp.amp, comp.amp, 0, 2, 0.1)}
-        ${componentSlider(comp, 'phase', 'p-val', 'phase', comp.phase || 0, `${(comp.phase || 0).toFixed(2)} rad`, 0, (2 * Math.PI).toFixed(4), (Math.PI / 16).toFixed(4))}
-        <canvas class="in-column cycle-prev" id="preview-${comp.id}"></canvas>
-        ${timed ? `<div class="row">
-            <span>time</span>
-            <div class="double-slider-wrapper">
-                <div class="double-slider-track"></div>
-                <div class="double-slider-fill" style="left: ${(comp.startTime / 5.0) * 100}%; width: ${((comp.endTime - comp.startTime) / 5.0) * 100}%"></div>
-                <input type="range" class="double-slider-input" aria-label="Start time" min="0" max="5" step="0.1" value="${comp.startTime}" oninput="updateTimeConstraint('${comp.id}', 'start', this.value)">
-                <input type="range" class="double-slider-input" aria-label="End time" min="0" max="5" step="0.1" value="${comp.endTime}" oninput="updateTimeConstraint('${comp.id}', 'end', this.value)">
-            </div>
-            <span class="val" id="time-label-${comp.id}">${comp.startTime.toFixed(1)}–${comp.endTime.toFixed(1)} s</span>
-        </div>
-        ${choiceRow('envelope', 'setEnvelopeType', comp.id, comp.envelopeType || 'adsr', { gaussian: 'Gauss', adsr: 'ADSR', hann: 'Hann', square: 'Square' })}
-        <canvas class="in-column envelope-preview" id="env-prev-${comp.id}"></canvas>
-        ${getEnvelopeControls(comp)}` : ''}
-    `}`;
 }
 
 // Over a filled plot the labels get an outline, to stay readable. Without a yRange there is no y-axis
