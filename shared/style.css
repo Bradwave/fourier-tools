@@ -378,9 +378,12 @@ body:not(.sidebar-collapsed) .plots-wrapper {
     color: var(--muted);
 }
 
-/* With an icon as a label */
-.row:has(> .sign) {
-    grid-template-columns: 1.1rem minmax(0, 1fr) 4.6rem;
+/* An icon as a label, with a short word where it needs one */
+.sign {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
 }
 
 .sign .ic {
@@ -488,13 +491,24 @@ body:not(.sidebar-collapsed) .plots-wrapper {
 
 .toggles label {
     position: relative;
-    display: grid;
+    display: flex;
     flex: 1;
-    place-items: center;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
     height: 1.9rem;
     border: 1px solid var(--border);
+    font: 0.7rem/1 var(--mono);
+    white-space: nowrap;
     color: var(--muted);
     cursor: pointer;
+}
+
+/* Four or more: the word goes under the icon */
+.toggles:has(label:nth-child(4)) label {
+    flex-direction: column;
+    height: 2.7rem;
+    font-size: 0.64rem;
 }
 
 .toggles label + label {
@@ -1215,5 +1229,7 @@ input[type="number"]:focus-visible {
 @media (max-width: 640px) {
     .topbar nav {
         visibility: hidden;
+        height: 0;
+        overflow: hidden;
     }
 }

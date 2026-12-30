@@ -65,9 +65,9 @@ const ENVELOPES = {
 };
 // The rest of a button with one of these on it
 const picture = ([name, line]) => `title="${name}" aria-label="${name}"><svg class="line" viewBox="0 0 24 24"><path d="${line}"/></svg>`;
-// The icon of a row, in place of its name
-const SIGNS = { frequency: 'freq', amplitude: 'amp' };
-const sign = name => `<span class="sign" title="${name[0].toUpperCase() + name.slice(1)}">${icon(SIGNS[name] || name)}</span>`;
+// The icon of a row and a short word; the whole name is in the label
+const SIGNS = { shape: ['shape', 'shape'], envelope: ['envelope', 'env'], from: ['from', 'from'], to: ['to', 'to'], frequency: ['freq', 'freq'], amplitude: ['amp', 'amp'], phase: ['phase', 'phase'] };
+const sign = name => `<span class="sign" title="${name[0].toUpperCase() + name.slice(1)}">${icon(SIGNS[name][0])}${SIGNS[name][1]}</span>`;
 // Signals to start from. The timed ones need waves with a start and an end
 const EXAMPLES = {
     'Two notes': { waves: [{ freq: 3 }, { freq: 8, amp: 0.6 }] },
