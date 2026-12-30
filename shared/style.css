@@ -477,7 +477,7 @@ body:not(.sidebar-collapsed) .plots-wrapper {
     position: relative;
     height: 5.2rem;
     border-bottom: 1px solid var(--thumb);
-    cursor: copy;
+    cursor: crosshair;
 }
 
 /* The clickable part is larger than what is drawn */
@@ -547,12 +547,24 @@ body:not(.sidebar-collapsed) .plots-wrapper {
     margin-left: -0.5px;
 }
 
+/* Where a click puts a new wave */
 .ghost {
-    border-left-style: dashed;
+    z-index: 2;
+    border-left: 1px dashed var(--accent);
+}
+
+.ghost i {
+    position: absolute;
+    top: -6.5px;
+    left: -7px;
+    width: 13px;
+    height: 13px;
+    border: 1px solid var(--accent);
+    background: linear-gradient(var(--accent) 0 0) center / 7px 1px no-repeat, linear-gradient(var(--accent) 0 0) center / 1px 7px no-repeat, var(--bg);
 }
 
 .ghost b {
-    color: var(--muted);
+    color: var(--accent);
 }
 
 .off,
@@ -606,7 +618,16 @@ body:not(.sidebar-collapsed) .plots-wrapper {
 
 /* One line for each wave; the open one has its editor */
 .wave {
+    position: relative;
     border-top: 1px solid var(--border);
+}
+
+.wave:has([aria-expanded="true"])::before {
+    content: "";
+    position: absolute;
+    inset: -1px auto 0 -1px;
+    width: 2px;
+    background: var(--accent);
 }
 
 .wave-list {
@@ -621,7 +642,7 @@ body:not(.sidebar-collapsed) .plots-wrapper {
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    padding: 0 0.4rem 0 var(--inset);
+    padding: 0 0.4rem 0 0;
 }
 
 .wave-open {
@@ -629,6 +650,7 @@ body:not(.sidebar-collapsed) .plots-wrapper {
     flex: 1;
     align-items: center;
     gap: 0.6rem;
+    padding: 0 0 0 0.6rem;
     min-width: 0;
     font: 0.75rem/1.4 var(--mono);
     color: var(--ink);
@@ -645,8 +667,24 @@ body:not(.sidebar-collapsed) .plots-wrapper {
     text-align: right;
 }
 
-.wave-open:hover span,
-.wave-open[aria-expanded="true"] span {
+.wave-open .ic {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+    transform: rotate(-90deg);
+}
+
+.wave-open[aria-expanded="true"] .ic {
+    transform: none;
+}
+
+.wave-open:hover {
+    background: var(--accent-wash);
+}
+
+.wave-open:hover :is(span, .ic),
+.wave-open[aria-expanded="true"] :is(span, .ic) {
     color: var(--accent);
 }
 
@@ -797,6 +835,11 @@ input[type="checkbox"]:checked {
     box-shadow: inset 0 0 0 2px var(--bg);
 }
 
+/* The menu of dropdown.js in a row of the controls */
+.row > .dropdown {
+    grid-column: 2 / -1;
+}
+
 /* Fields */
 select,
 textarea,
@@ -813,29 +856,6 @@ input[type="number"] {
     color: var(--ink);
     user-select: text;
     -webkit-user-select: text;
-}
-
-select {
-    appearance: none;
-    -webkit-appearance: none;
-    padding-right: 1.6rem;
-    cursor: pointer;
-}
-
-/* The arrow of a select, drawn over it */
-.select {
-    position: relative;
-    grid-column: 2 / -1;
-}
-
-.select .ic {
-    position: absolute;
-    top: 50%;
-    right: 0.45rem;
-    width: 12px;
-    height: 12px;
-    margin-top: -6px;
-    pointer-events: none;
 }
 
 textarea {

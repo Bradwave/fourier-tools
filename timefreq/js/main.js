@@ -734,8 +734,8 @@ window.setTransformType = (type) => {
 };
 
 function windowRow(label, handler, current, options) {
-    const buttons = Object.entries(options).map(([key, text]) =>
-        `<button type="button" class="btn" aria-pressed="${key === current}" onclick="${handler}('${key}')">${text}</button>`).join('');
+    const buttons = options.map(key =>
+        `<button type="button" class="btn" aria-pressed="${key === current}" onclick="${handler}('${key}')" ${picture(ENVELOPES[key])}</button>`).join('');
     return `<div class="row"><span>${label}</span><div class="choice">${buttons}</div></div>`;
 }
 
@@ -747,7 +747,7 @@ function updateTransformUI(type) {
     if(elements.chirpControl) elements.chirpControl.style.display = 'none';
     if(elements.widthLabel1) elements.widthLabel1.innerText = "Window Width";
     
-    const windows = { gaussian: 'Gauss', hann: 'Hann', square: 'Square' };
+    const windows = ['square', 'gaussian', 'hann'];
     const width = (label, handler, valueId, value) => `<label class="row"><span>${label}</span><input type="range" min="0.01" max="2.0" step="0.01" value="${value}" oninput="${handler}(this.value)"><span class="val" id="${valueId}">${value.toFixed(2)} s</span></label>`;
     const preview = (id) => `<canvas class="in-column window-preview" id="${id}"></canvas>`;
     const type1 = (label) => windowRow(label, 'setWindowType', state.windowType, windows);

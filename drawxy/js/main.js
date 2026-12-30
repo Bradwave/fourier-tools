@@ -386,6 +386,7 @@ if (saved) {
 }
 
 function saveState() {
+    showCurves();
     const payload = {
         state: state,
         curves: curves,
@@ -694,7 +695,42 @@ function clearAll() {
     }
 }
 
+// One line for each curve: a click selects it. Drawn once a frame at most
+let curvesDue = 0;
+function showCurves() {
+    cancelAnimationFrame(curvesDue);
+    curvesDue = requestAnimationFrame(() => {
+        const box = document.getElementById('curves-wrapper');
+        box.innerHTML = curves.map(({ points }, i) => {
+            const xs = points.map(p => p.x), ys = points.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+            const size = Math.max(x1 - x0, y1 - y0, 1), x = (x0 + x1 - size) / 2, y = (y0 + y1 - size) / 2, step = Math.ceil(points.length / 120);
+            const line = points.filter((p, j) => j % step === 0).map(p => `${((p.x - x) / size * 24 + 2).toFixed(1)} ${((p.y - y) / size * 24 + 2).toFixed(1)}`).join('L');
+            return `<div class="wave curve"><button type="button" class="wave-open" data-curve="${i}" aria-pressed="${i === selectedIndex}" title="Select"><svg class="line" viewBox="0 0 28 28"><path d="M${line}"/></svg><span>${points.length} points</span></button>
+                <button type="button" class="icon-btn" data-remove="${i}" title="Remove" aria-label="Remove"><svg class="ic"><use href="#i-close"></use></svg></button></div>`;
+        }).join('') || '<p class="hint">Nothing drawn yet.</p>';
+    });
+}
+
+document.getElementById('curves-wrapper').addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    if (button.dataset.remove) {
+        const i = +button.dataset.remove;
+        curves.splice(i, 1);
+        selectedIndex = i === selectedIndex ? -1 : selectedIndex - (i < selectedIndex);
+    } else {
+        const i = +button.dataset.curve;
+        if (state.mode === 'erase') setMode('select');
+        selectedIndex = i === selectedIndex ? -1 : i;
+    }
+    cachedFourierPath = null;
+    updateUIState();
+    redraw();
+    saveState();
+});
+
 function updateUIState() {
+    showCurves();
     deleteBtn.disabled = selectedIndex === -1;
     
     // Disable/Enable Coord Inputs
@@ -2166,3 +2202,5 @@ document.body.classList.toggle('sidebar-collapsed', !!state.isSidebarCollapsed);
 controlsIcon();
 
 onTheme = () => { redraw(); updateBrushVisuals(); };
+
+if (!canvas) initCanvas();

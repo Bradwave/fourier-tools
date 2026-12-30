@@ -63,6 +63,8 @@ const ENVELOPES = {
     hann: ['Hann: smooth from start to end', 'M3 19C8 17 7 5 12 5S16 17 21 19'],
     adsr: ['ADSR: attack, decay, sustain, release', 'M3 19L7 5L11 11H17L21 19']
 };
+// The rest of a button with one of these on it
+const picture = ([name, line]) => `title="${name}" aria-label="${name}"><svg class="line" viewBox="0 0 24 24"><path d="${line}"/></svg>`;
 // Signals to start from. The timed ones need waves with a start and an end
 const EXAMPLES = {
     'Two notes': { waves: [{ freq: 3 }, { freq: 8, amp: 0.6 }] },
@@ -86,13 +88,13 @@ function wavesPanel({ root, get, set, make, changed, timed = () => true }) {
         <div class="sticks">
             <div class="sticks-area" title="">
                 ${[1, 2, 5, 10, 20, 50].map(f => `<span class="tick" style="left: ${freqToLine(f) * 100}%">${f}${f === 50 ? ' Hz' : ''}</span>`).join('')}
-                <div class="stick ghost" hidden><b></b></div>
+                <div class="stick ghost" hidden><i></i><b></b></div>
             </div>
         </div>
         <div class="wave-list"></div>
         <div class="box-body buttons">
             <button type="button" class="btn" data-do="add"><svg class="ic"><use href="#i-plus"></use></svg>Wave</button>
-            <div class="select"><select aria-label="Examples"></select><svg class="ic"><use href="#i-down"></use></svg></div>
+            <select aria-label="Examples"></select>
         </div>`;
     const area = root.querySelector('.sticks-area'), ghost = area.querySelector('.ghost'), rows = root.querySelector('.wave-list'), examples = root.querySelector('select');
     const $ = key => root.querySelector(`[data-key="${key}"]`);
@@ -125,8 +127,8 @@ function wavesPanel({ root, get, set, make, changed, timed = () => true }) {
         const mute = comp.isChirp && !timed();
         return `<div class="wave ${mute ? 'mute' : ''}" data-id="${comp.id}" ${mute ? 'title="Chirps are only heard and drawn in a real signal"' : ''}>
             <div class="wave-head">
+                <button type="button" class="wave-open" data-key="${comp.id}-open" data-do="open" aria-expanded="${!comp.collapsed}" title="${comp.collapsed ? 'Open' : 'Close'}"><svg class="ic"><use href="#i-down"></use></svg><canvas></canvas><span></span></button>
                 <input type="checkbox" data-key="${comp.id}-on" data-do="on" title="In the signal" aria-label="In the signal" ${comp.off ? '' : 'checked'}>
-                <button type="button" class="wave-open" data-key="${comp.id}-open" data-do="open" aria-expanded="${!comp.collapsed}"><canvas></canvas><span></span></button>
                 <button type="button" class="icon-btn" data-do="remove" title="Remove" aria-label="Remove"><svg class="ic"><use href="#i-close"></use></svg></button>
             </div>
             ${comp.collapsed ? '' : editorHTML(comp)}
@@ -134,8 +136,8 @@ function wavesPanel({ root, get, set, make, changed, timed = () => true }) {
     }
 
     function choice(label, what, options, current, id) {
-        return `<div class="row"><span>${label}</span><div class="choice">${Object.entries(options).map(([key, [name, line]]) =>
-            `<button type="button" class="btn" data-key="${id}-${key}-${what}" data-do="${what}" data-value="${key}" aria-pressed="${key === current}" title="${name}" aria-label="${name}"><svg class="line" viewBox="0 0 24 24"><path d="${line}"/></svg></button>`).join('')}</div></div>`;
+        return `<div class="row"><span>${label}</span><div class="choice">${Object.entries(options).map(([key, look]) =>
+            `<button type="button" class="btn" data-key="${id}-${key}-${what}" data-do="${what}" data-value="${key}" aria-pressed="${key === current}" ${picture(look)}</button>`).join('')}</div></div>`;
     }
 
     const slider = (id, label, prop, unit, min, max, step, inside = '') => `<div class="row">

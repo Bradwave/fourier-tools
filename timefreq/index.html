@@ -8,6 +8,7 @@
     <title>Time-Frequency</title>
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
     <link rel="stylesheet" href="../shared/style.css">
+    <link rel="stylesheet" href="../shared/dropdown.css">
     <link rel="stylesheet" href="css/style.css">
 </head>
 
@@ -44,16 +45,13 @@
                     <div class="box-body">
                         <div class="row">
                             <label for="transform-type-select">type</label>
-                            <div class="select">
-                                <select id="transform-type-select" onchange="setTransformType(this.value)">
+                            <select id="transform-type-select" onchange="setTransformType(this.value)">
                                     <option value="gabor">Gabor (STFT)</option>
                                     <option value="double_gabor">Double Gabor</option>
                                     <option value="wavelet">Wavelet (approximated)</option>
                                     <option value="wigner">Wigner-Ville</option>
                                     <option value="chirplet">Chirplet</option>
                                 </select>
-                                <svg class="ic"><use href="#i-down"></use></svg>
-                            </div>
                         </div>
                         <p class="hint" id="transform-desc"></p>
                         <div id="transform-settings-container"></div>
@@ -201,6 +199,7 @@
         </main>
     </div>
 
+    <script src="../shared/dropdown.js"></script>
     <script src="../shared/waves.js"></script>
     <script src="js/main.js"></script>
 </body>

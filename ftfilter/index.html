@@ -8,6 +8,7 @@
     <title>FT Filter</title>
     <link rel="icon" type="image/svg+xml" href="imgs/favicon.svg">
     <link rel="stylesheet" href="../shared/style.css">
+    <link rel="stylesheet" href="../shared/dropdown.css">
     <link rel="stylesheet" href="css/style.css">
 </head>
 
@@ -36,8 +37,8 @@
                         <div class="row">
                             <span>shape</span>
                             <div class="choice">
-                                <button type="button" class="btn" id="filter-square" aria-pressed="true" onclick="setFilterType('square')">Square</button>
-                                <button type="button" class="btn" id="filter-gaussian" aria-pressed="false" onclick="setFilterType('gaussian')">Gaussian</button>
+                                <button type="button" class="btn" id="filter-square" aria-pressed="true" onclick="setFilterType('square')" title="Square: only these frequencies" aria-label="Square: only these frequencies"><svg class="line" viewBox="0 0 24 24"><path d="M3 19V6H21V19"/></svg></button>
+                                <button type="button" class="btn" id="filter-gaussian" aria-pressed="false" onclick="setFilterType('gaussian')" title="Gaussian: fades at the edges" aria-label="Gaussian: fades at the edges"><svg class="line" viewBox="0 0 24 24"><path d="M2 19C8 19 9 5 12 5S16 19 22 19"/></svg></button>
                             </div>
                         </div>
                         <label class="row">
@@ -176,6 +177,7 @@
         </main>
     </div>
 
+    <script src="../shared/dropdown.js"></script>
     <script src="../shared/waves.js"></script>
     <script src="js/main.js"></script>
 </body>

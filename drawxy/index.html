@@ -34,9 +34,9 @@
                 <div id="brush-wrapper" class="collapsible-content expanded">
                     <div class="box-body">
                         <div class="choice modes">
-                            <button type="button" class="btn" id="mode-draw" aria-pressed="true" onclick="setMode('draw')" title="Draw (D)">Draw</button>
-                            <button type="button" class="btn" id="mode-select" aria-pressed="false" onclick="setMode('select')" title="Select (S)">Select</button>
-                            <button type="button" class="btn" id="mode-erase" aria-pressed="false" onclick="setMode('erase')" title="Erase (E)">Erase</button>
+                            <button type="button" class="btn" id="mode-draw" aria-pressed="true" onclick="setMode('draw')" title="Draw (D)"><svg class="line" viewBox="0 0 24 24"><path d="M4 20l1-4L16.500 4.500l3 3L8 19zM14 7l3 3"/></svg>Draw</button>
+                            <button type="button" class="btn" id="mode-select" aria-pressed="false" onclick="setMode('select')" title="Select (S)"><svg class="line" viewBox="0 0 24 24"><path d="M6 3l12 9-5.500 1L9.500 19z"/></svg>Select</button>
+                            <button type="button" class="btn" id="mode-erase" aria-pressed="false" onclick="setMode('erase')" title="Erase (E)"><svg class="line" viewBox="0 0 24 24"><path d="M9 19L3.500 13.500 13 4l7 7-8 8zM8 9l7 7M9 19H21"/></svg>Erase</button>
                         </div>
                         <label class="row">
                             <span>brush</span>
@@ -64,6 +64,13 @@
                         </div>
                     </div>
                 </div>
+            </section>
+
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="curves-wrapper" data-name="CURVES">
+                    <h2>Curves</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="curves-wrapper" class="collapsible-content expanded"></div>
             </section>
 
             <section class="box">
