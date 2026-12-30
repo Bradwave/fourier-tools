@@ -1,11 +1,17 @@
 # fourier-tools
 
-Four small Fourier and signal-analysis web apps from December 2025, merged into one repository with their original commit history preserved:
+Small web apps about signals and the Fourier transform. The first four are from December 2025, merged into one repository with their original commit history preserved:
 
 - [`timefreq/`](timefreq/) — time–frequency signal analysis
 - [`fourier3d/`](fourier3d/) — Fourier transform with 3D complex curve
 - [`ftfilter/`](ftfilter/) — frequency-domain filter visualization
 - [`drawxy/`](drawxy/) — draw a curve to extract `(x, y)` coordinates and Fourier coefficients
+
+The other three are new versions of older projects, which are still where they were:
+
+- [`freehandfourier/`](freehandfourier/) — draw a closed line, see its Fourier series ([first version](https://github.com/Bradwave/freehandfourier))
+- [`trigonopoly/`](trigonopoly/) — trigonometric polynomials as rotating points ([first version](https://github.com/Bradwave/trigonopoly))
+- [`complexp/`](complexp/) — the Taylor series of the complex exponential ([first version](https://github.com/Bradwave/complexp))
 
 The look they have in common (colours, fonts, icons, light and dark theme) is in [`shared/`](shared/).
 

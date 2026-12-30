@@ -1,0 +1,214 @@
+// A closed line drawn by hand, put back together by points that rotate around one another: its Fourier coefficients.
+
+const POINTS = 512, MOST = 100, SIZE = 3; // points of the line, frequencies on each side, half the width of a drawing
+
+const state = { example: 'A cat', points: null, terms: 20, speed: 1, grid: true, circles: true, drawing: true, sorted: false, follow: false };
+const save = remember('freehandfourier_state_v1', state);
+state.follow = false;
+
+const sent = arrival.has('curve') && curveFromAddress(arrival.get('curve'));
+if (sent) Object.assign(state, { points: sent, example: '' });
+if (parseInt(arrival.get('n')) >= 0) state.terms = Math.min(MOST, parseInt(arrival.get('n')));
+share.link = () => `${share.curve()}&n=${state.terms}`;
+share.curve = () => 'curve=' + curveToAddress(points);
+
+let points = [];    // the drawing
+let all = [];       // its coefficients
+let list = [];      // those in use
+let line = [];      // what they draw
+let sketch = null;  // the line being drawn
+let drawing = false;
+let chosen = 1, lit = null; // the n of the winding, and the one under the pointer
+
+// The points of one of the drawings, ten for each Bézier curve, with y going up
+function example(name) {
+    const p = DRAWINGS[name].split(' ').map(pair => pair.split(',').map(Number)), result = [];
+    for (let i = 0; i + 3 < p.length; i += 3) {
+        for (let k = 0; k < 10; k++) {
+            const t = k / 10, u = 1 - t;
+            result.push([0, 1].map(c => (c ? -1 : 1) * (u ** 3 * p[i][c] + 3 * u * u * t * p[i + 1][c] + 3 * u * t * t * p[i + 2][c] + t ** 3 * p[i + 3][c])));
+        }
+    }
+    return result;
+}
+
+// In the middle, and as large as the plane
+function centred(line) {
+    const [x, y] = [0, 1].map(c => line.map(p => p[c])).map(v => [Math.min(...v), Math.max(...v)]);
+    const scale = 2 * SIZE / Math.max(x[1] - x[0], y[1] - y[0], 1e-9);
+    return line.map(p => [(p[0] - (x[0] + x[1]) / 2) * scale, (p[1] - (y[0] + y[1]) / 2) * scale]);
+}
+
+function load(line) {
+    points = evenly(centred(line), POINTS);
+    all = coefficients(points, MOST);
+    chosen = all.slice(1).reduce((a, b) => b.r > a.r ? b : a).n;
+    compute();
+}
+
+function compute() {
+    list = all.filter(({ n }) => Math.abs(n) <= state.terms);
+    if (state.sorted) list = [list[0], ...list.slice(1).sort((a, b) => b.r - a.r)];
+    line = whole(list, 1000);
+    show();
+}
+
+/* ---- Plane ---- */
+
+const plot = plane($('plane-canvas'), {
+    half: 3.7,
+    grid: () => state.grid,
+    // The brush stays a little behind the pointer, so the line comes out smooth
+    grab(point) {
+        if (!drawing) return null;
+        const lazy = 10 / plot.scale;
+        let brush = point;
+        sketch = [point];
+        return to => {
+            if (to) {
+                const far = Math.hypot(to[0] - brush[0], to[1] - brush[1]);
+                if (far <= lazy) return;
+                brush = [0, 1].map(c => brush[c] + (to[c] - brush[c]) * (1 - lazy / far));
+                sketch.push(brush);
+                return;
+            }
+            const done = sketch;
+            sketch = null;
+            if (done.length < 8) return; // a click, or a finger that wanted to zoom
+            state.points = done.map(p => p.map(v => +v.toFixed(3)));
+            state.example = '';
+            $('examples').value = '';
+            $('examples').dispatchEvent(new Event('change'));
+            draw(false);
+            load(done);
+            time.t = 0;
+            time.play(true);
+            save();
+        };
+    },
+    draw(ctx, p) {
+        if (drawing) {
+            if (sketch) {
+                trail(ctx, sketch.map(p.at), C.ink, 2.5);
+                trail(ctx, [sketch.at(-1), sketch[0]].map(p.at), C.thumb, 1);
+            }
+            return;
+        }
+        if (state.drawing) trail(ctx, points.map(p.at), C.thumb, 1.5, true);
+        const tip = p.at(chain(list, time.t).at(-1)), now = Math.ceil(time.t / TURN * line.length);
+        trail(ctx, line.map(p.at), fade(C.ink, 0.18), 2, true);
+        trail(ctx, [...line.slice(0, now).map(p.at), tip], C.ink, 2.5);
+        if (state.circles) drawChain(ctx, p, list, time.t);
+        dot(ctx, tip, 4, C.ink);
+    }
+});
+onFrame = () => {
+    if (state.follow && !drawing && list.length) plot.look(...chain(list, time.t).at(-1));
+};
+
+function draw(on) {
+    drawing = on;
+    sketch = null;
+    press('draw-btn', on);
+    document.body.classList.toggle('drawing', on);
+    if (on) {
+        time.play(false);
+        if (state.follow) $('follow').click();
+        plot.reset();
+    }
+    redraw();
+}
+$('draw-btn').addEventListener('click', () => draw(!drawing));
+
+/* ---- One coefficient: the drawing wound n times, and its centre ---- */
+
+plane($('winding-canvas'), {
+    half: 4.4,
+    grid: () => state.grid,
+    draw(ctx, p) {
+        const n = lit ?? chosen, { r, phase } = all.find(term => term.n === n), colour = n > 0 ? C.accent : n ? C.second : C.muted;
+        const wound = points.map(([x, y], k) => {
+            const a = -TURN * n * k / points.length, c = Math.cos(a), s = Math.sin(a);
+            return [x * c - y * s, x * s + y * c];
+        });
+        trail(ctx, wound.map(p.at), fade(C.ink, 0.45), 1.2, true);
+        const centre = p.at([r * Math.cos(phase), r * Math.sin(phase)]);
+        arrow(ctx, p.at([0, 0]), centre, colour, 2.5, 10);
+        dot(ctx, centre, 4, colour);
+        $('winding-info').textContent = minus(`n = ${n}`);
+    }
+});
+
+/* ---- How large each coefficient is ---- */
+
+const reach = () => Math.max(10, Math.min(MOST, state.terms + 5));
+const bars = sheet($('sizes-canvas'), (ctx, w, h) => {
+    const most = reach(), wide = (w - 16) / (2 * most + 1), foot = h - 20, highest = Math.max(...all.slice(1).map(({ r }) => r), 1e-9);
+    const x = n => 8 + (n + most + 0.5) * wide, n = lit ?? chosen, every = gridStep(wide, 34);
+    ctx.font = '11px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = fade(C.accent, 0.12);
+    ctx.fillRect(x(n) - wide / 2, 0, Math.max(wide, 2), foot);
+    for (const term of all) {
+        if (Math.abs(term.n) > most) continue;
+        const high = Math.min(1, term.r / highest) * (foot - 16), colour = term.n > 0 ? C.accent : term.n ? C.second : C.muted;
+        ctx.fillStyle = Math.abs(term.n) <= state.terms ? colour : fade(colour, 0.25);
+        ctx.fillRect(x(term.n) - wide * 0.35, foot - Math.max(1, high), Math.max(1, wide * 0.7), Math.max(1, high));
+        if (term.n % Math.max(1, every) === 0) {
+            ctx.fillStyle = term.n === n ? C.ink : C.muted;
+            ctx.fillText(minus(term.n), x(term.n), h - 6);
+        }
+    }
+    ctx.textAlign = 'left';
+    trail(ctx, [[0, foot + 0.5], [w, foot + 0.5]], C.thumb, 1);
+    const { r } = all.find(term => term.n === n);
+    $('sizes-info').textContent = `|c| = ${r.toFixed(3)}`;
+});
+const barAt = e => limit(Math.floor((bars.at(e)[0] - 8) / (bars.w - 16) * (2 * reach() + 1)) - reach(), -reach(), reach());
+bars.canvas.addEventListener('pointerdown', e => {
+    bars.canvas.setPointerCapture(e.pointerId);
+    chosen = barAt(e);
+    lit = null;
+    redraw();
+});
+bars.canvas.addEventListener('pointermove', e => {
+    if (e.buttons) chosen = barAt(e);
+    else lit = barAt(e);
+    redraw();
+});
+bars.canvas.addEventListener('pointerleave', () => { lit = null; redraw(); });
+
+/* ---- Controls ---- */
+
+function show() {
+    $('terms-slider').value = state.terms;
+    $('terms-value').textContent = `±${state.terms}`;
+    $('speed-slider').value = time.speed = state.speed;
+    $('speed-value').textContent = '×' + state.speed.toFixed(1);
+    redraw();
+}
+$('terms-slider').addEventListener('input', e => { state.terms = +e.target.value; compute(); save(); });
+$('speed-slider').addEventListener('input', e => { state.speed = +e.target.value; show(); save(); });
+document.querySelector('[data-shows="sorted"]').addEventListener('change', compute);
+$('follow').addEventListener('change', () => {
+    plot.reset();
+    if (state.follow) plot.zoom(6);
+});
+
+$('examples').innerHTML = '<option value="">Drawings</option>' + Object.keys(DRAWINGS).map(name => `<option>${name}</option>`).join('');
+if (!(state.example in DRAWINGS)) state.example = '';
+if (!state.example && !(Array.isArray(state.points) && state.points.length > 2)) state.example = 'A cat';
+$('examples').value = state.example;
+$('examples').addEventListener('change', e => {
+    if (!e.target.value || e.target.value === state.example) return;
+    state.example = e.target.value;
+    state.points = null;
+    draw(false);
+    load(example(state.example));
+    time.t = 0;
+    save();
+});
+
+load(state.example ? example(state.example) : state.points);
+timeButtons();
+time.play(!matchMedia('(prefers-reduced-motion: reduce)').matches);

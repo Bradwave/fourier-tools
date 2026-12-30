@@ -65,6 +65,9 @@ const ENVELOPES = {
 };
 // The rest of a button with one of these on it
 const picture = ([name, line]) => `title="${name}" aria-label="${name}"><svg class="line" viewBox="0 0 24 24"><path d="${line}"/></svg>`;
+// The icon of a row, in place of its name
+const SIGNS = { frequency: 'freq', amplitude: 'amp' };
+const sign = name => `<span class="sign" title="${name[0].toUpperCase() + name.slice(1)}">${icon(SIGNS[name] || name)}</span>`;
 // Signals to start from. The timed ones need waves with a start and an end
 const EXAMPLES = {
     'Two notes': { waves: [{ freq: 3 }, { freq: 8, amp: 0.6 }] },
@@ -82,8 +85,9 @@ const freqToLine = f => Math.log(f / LOW) / Math.log(HIGH / LOW);
 const lineToFreq = u => limit(snap(LOW * (HIGH / LOW) ** u, 0.5), LOW, HIGH);
 const pitch = comp => comp.isChirp ? `${short(comp.freqStart)}→${short(comp.freqEnd)} Hz` : `${short(comp.freq)} Hz`;
 
-// get, set: the array of waves · make(freq, amp): a new wave · changed(): save · timed(): whether waves have a start and an end
-function wavesPanel({ root, get, set, make, changed, timed = () => true }) {
+// get, set: the array of waves · make(freq, amp): a new wave · changed(): save · timed(): whether waves have a start
+// and an end · needTimed(): called when waves that need it arrive from another tool
+function wavesPanel({ root, get, set, make, changed: save, timed = () => true, needTimed = () => {} }) {
     root.innerHTML = `
         <div class="sticks">
             <div class="sticks-area" title="">
@@ -92,13 +96,20 @@ function wavesPanel({ root, get, set, make, changed, timed = () => true }) {
             </div>
         </div>
         <div class="wave-list"></div>
-        <div class="box-body buttons">
-            <button type="button" class="btn" data-do="add"><svg class="ic"><use href="#i-plus"></use></svg>Wave</button>
+        <div class="box-body wave-tools">
+            ${[['add', 'plus', 'Add a wave'], ['undo', 'undo', 'Undo'], ['redo', 'redo', 'Redo']].map(([what, look, name]) => `<button type="button" class="btn" data-do="${what}" title="${name}" aria-label="${name}">${icon(look)}</button>`).join('')}
             <select aria-label="Examples"></select>
         </div>`;
     const area = root.querySelector('.sticks-area'), ghost = area.querySelector('.ghost'), rows = root.querySelector('.wave-list'), examples = root.querySelector('select');
     const $ = key => root.querySelector(`[data-key="${key}"]`);
-    let mine = null;        // the waves there were before the examples
+    const MINE = here + '_my_waves';
+    let mine = null;        // the waves there were before the examples, or before those of a link
+    try { mine = JSON.parse(store.getItem(MINE)); } catch (e) { /* none, then */ }
+    const keep = waves => {
+        mine = waves;
+        if (mine) store.setItem(MINE, JSON.stringify(mine));
+        else store.removeItem(MINE);
+    };
     let lit = null;         // the wave under the pointer, shown in the plots too
     let held = null;        // the handle under the finger
 
@@ -106,9 +117,104 @@ function wavesPanel({ root, get, set, make, changed, timed = () => true }) {
     const opened = () => get().find(c => !c.collapsed);
     const open = comp => get().forEach(c => { c.collapsed = c !== comp; });
 
+    /* ---- Going back, and on ---- */
+
+    // The waves as text, before every change. Changes close in time, like those of a slider, are one
+    const past = [], future = [];
+    let now = null, due = 0;
+    const text = () => JSON.stringify(get(), (key, value) => key === 'collapsed' ? undefined : value);
+
+    function note() {
+        clearTimeout(due);
+        due = 0;
+        if (now === null || text() === now) return;
+        past.push(now);
+        if (past.length > 100) past.shift();
+        future.length = 0;
+        now = text();
+        showHistory();
+    }
+
+    function changed() {
+        save();
+        clearTimeout(due);
+        due = setTimeout(note, 400);
+    }
+
+    function goTo(from, to) {
+        note();
+        if (!from.length) return;
+        to.push(now);
+        now = from.pop();
+        const last = opened()?.id;
+        set(JSON.parse(now));
+        for (const comp of get()) comp.collapsed = comp.id !== last;
+        lit = null;
+        render();
+        save();
+    }
+
+    function showHistory() {
+        root.querySelector('[data-do="undo"]').disabled = !past.length;
+        root.querySelector('[data-do="redo"]').disabled = !future.length;
+    }
+
+    addEventListener('keydown', e => {
+        if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.target.type === 'text') return;
+        e.preventDefault();
+        if (e.shiftKey) goTo(future, past);
+        else goTo(past, future);
+    });
+
+    /* ---- Links ---- */
+
+    // Waves that are not timed last as long as the plots
+    share.link = share.waves = () => 'waves=' + toAddress(JSON.stringify(get().map(({ id, collapsed, envelopeParams, ...comp }) => ({
+        ...comp,
+        ...(timed() ? { envelopeParams: { [comp.envelopeType]: envelopeParams[comp.envelopeType] } } : { startTime: 0, endTime: LAST, envelopeType: 'square' })
+    }))));
+
+    // What comes from an address can be anything: only known names and numbers within the limits get in
+    function read(text) {
+        const number = (v, min, max, otherwise) => Number.isFinite(v) ? limit(v, min, max) : otherwise;
+        return JSON.parse(fromAddress(text)).slice(0, 40).map(sent => {
+            const comp = make(number(sent.freq, LOW, HIGH, 1), number(sent.amp, 0, LOUD, 1)), { gaussian, adsr } = comp.envelopeParams;
+            const g = sent.envelopeParams?.gaussian || {}, a = sent.envelopeParams?.adsr || {}, start = number(sent.startTime, 0, LAST - 0.1, 0);
+            return Object.assign(comp, {
+                off: !!sent.off,
+                isChirp: !!sent.isChirp,
+                freqStart: number(sent.freqStart, LOW, HIGH, 1),
+                freqEnd: number(sent.freqEnd, LOW, HIGH, 5),
+                phase: number(sent.phase, 0, TURN, 0),
+                waveType: sent.waveType in SHAPES ? sent.waveType : 'sine',
+                startTime: start,
+                endTime: number(sent.endTime, start + 0.1, LAST, LAST),
+                envelopeType: sent.envelopeType in ENVELOPES ? sent.envelopeType : 'square',
+                envelopeParams: {
+                    ...comp.envelopeParams,
+                    gaussian: { center: number(g.center, 0, 1, gaussian.center), width: number(g.width, 0.02, 0.5, gaussian.width) },
+                    adsr: { a: number(a.a, 0, 1, adsr.a), d: number(a.d, 0, 1, adsr.d), s: number(a.s, 0, 1, adsr.s), r: number(a.r, 0, 1, adsr.r) }
+                }
+            });
+        });
+    }
+
+    function readAddress() {
+        const sent = arrival.get('waves');
+        if (!sent) return;
+        arrival.delete('waves');
+        try {
+            const waves = read(sent), always = c => !c.isChirp && c.envelopeType === 'square' && c.startTime === 0 && c.endTime === LAST;
+            if (!mine) keep(get());
+            set(waves);
+            if (!waves.every(always)) needTimed();
+        } catch (e) { /* a broken link: the waves stay as they were */ }
+    }
+
     /* ---- What there is ---- */
 
     function render() {
+        readAddress();
         const focus = root.contains(document.activeElement) && document.activeElement.dataset.key;
         open(opened());     // one at a time
         area.querySelectorAll('[data-id]').forEach(el => el.remove());
@@ -120,6 +226,8 @@ function wavesPanel({ root, get, set, make, changed, timed = () => true }) {
         examples.innerHTML = '<option value="">Examples</option>' + (mine ? '<option value="mine">Back to my waves</option>' : '')
             + Object.entries(EXAMPLES).filter(([, x]) => timed() || !x.timed).map(([name]) => `<option>${name}</option>`).join('');
         update();
+        if (now === null) now = text();
+        showHistory();
         if (focus) $(focus)?.focus();
     }
 
@@ -136,12 +244,12 @@ function wavesPanel({ root, get, set, make, changed, timed = () => true }) {
     }
 
     function choice(label, what, options, current, id) {
-        return `<div class="row"><span>${label}</span><div class="choice">${Object.entries(options).map(([key, look]) =>
+        return `<div class="row">${sign(label)}<div class="choice">${Object.entries(options).map(([key, look]) =>
             `<button type="button" class="btn" data-key="${id}-${key}-${what}" data-do="${what}" data-value="${key}" aria-pressed="${key === current}" ${picture(look)}</button>`).join('')}</div></div>`;
     }
 
     const slider = (id, label, prop, unit, min, max, step, inside = '') => `<div class="row">
-            <span>${label}</span>
+            ${sign(label)}
             <div class="slide">${inside}<input type="range" data-key="${id}-${prop}-range" data-set="${prop}" aria-label="${label}" min="${min}" max="${max}" step="${step}"></div>
             <label class="val"><input type="text" inputmode="decimal" data-key="${id}-${prop}-number" data-set="${prop}" aria-label="${label}">${unit}</label>
         </div>`;
@@ -427,6 +535,8 @@ function wavesPanel({ root, get, set, make, changed, timed = () => true }) {
     root.addEventListener('pointerleave', () => { if (!held) lit = null; });
 
     const todo = {
+        undo() { goTo(past, future); },
+        redo() { goTo(future, past); },
         add() { add([5, 8, 12, 3, 16, 7, 20, 1].find(f => get().every(c => c.isChirp || Math.abs(c.freq - f) > 0.6)) || 10); },
         on(comp, el) { change(comp, { off: !el.checked }); },
         open(comp) {
@@ -476,9 +586,9 @@ function wavesPanel({ root, get, set, make, changed, timed = () => true }) {
         if (!name) return;
         if (name === 'mine') {
             set(mine);
-            mine = null;
+            keep(null);
         } else {
-            mine = mine || get();
+            if (!mine) keep(get());
             set(EXAMPLES[name].waves.map(w => {
                 const comp = make(w.freq || 1, w.amp ?? 1);
                 return Object.assign(comp, { envelopeType: 'square' }, w, { envelopeParams: { ...comp.envelopeParams, ...structuredClone(w.envelopeParams) } });

@@ -385,8 +385,45 @@ if (saved) {
     } catch (e) { console.error("Load error", e); }
 }
 
+// The curves as text, before every change
+const past = [], future = [];
+let now = JSON.stringify(curves);
+
+function showHistory() {
+    document.getElementById('undo-btn').disabled = !past.length;
+    document.getElementById('redo-btn').disabled = !future.length;
+}
+
+function goTo(from, to) {
+    if (!from.length || state.isDrawing) return;
+    to.push(now);
+    now = from.pop();
+    curves = JSON.parse(now);
+    selectedIndex = -1;
+    cachedFourierPath = null;
+    updateUIState();
+    redraw();
+    saveState();
+}
+document.getElementById('undo-btn').onclick = () => goTo(past, future);
+document.getElementById('redo-btn').onclick = () => goTo(future, past);
+document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.target.matches('input:not([type="range"], [type="checkbox"]), textarea')) return;
+    e.preventDefault();
+    if (e.shiftKey) goTo(future, past);
+    else goTo(past, future);
+});
+
 function saveState() {
     showCurves();
+    const text = JSON.stringify(curves);
+    if (text !== now) {
+        past.push(now);
+        if (past.length > 100) past.shift();
+        future.length = 0;
+        now = text;
+    }
+    showHistory();
     const payload = {
         state: state,
         curves: curves,
@@ -2204,3 +2241,19 @@ controlsIcon();
 onTheme = () => { redraw(); updateBrushVisuals(); };
 
 if (!canvas) initCanvas();
+
+// To and from the other tools: the selected curve, or the last one, with its centre at the origin and y going up
+share.link = share.curve = () => {
+    const curve = curves[selectedIndex] || curves.at(-1);
+    return curve ? 'curve=' + curveToAddress(curve.points.map(p => [(p.x - state.width / 2) / state.width * 4, (state.height / 2 - p.y) / state.width * 4])) : '';
+};
+{
+    const points = arrival.has('curve') && curveFromAddress(arrival.get('curve'));
+    if (points) {
+        const size = Math.min(state.width / 4, ...points.map(([x, y]) => Math.min(state.width / 2.1 / Math.abs(x), state.height / 2.1 / Math.abs(y))));
+        curves.push({ points: points.map(([x, y]) => ({ x: state.width / 2 + x * size, y: state.height / 2 - y * size })), brushSize: state.brushSize });
+        selectedIndex = curves.length - 1;
+        setMode('select');
+        saveState();
+    }
+}

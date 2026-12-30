@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Draw a closed line and see it put back together by rotating circles, with the Fourier series.">
+    <title>freehandfourier</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="../shared/style.css">
+    <link rel="stylesheet" href="../shared/dropdown.css">
+    <link rel="stylesheet" href="../shared/plane.css">
+</head>
+
+<body>
+    <script src="../shared/ui.js" data-tool="freehandfourier"></script>
+
+    <div class="app-container">
+        <!-- Controls -->
+        <aside class="sidebar" id="main-sidebar">
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="drawing-wrapper">
+                    <h2>Drawing</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="drawing-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <div class="drawing-tools"><button type="button" class="btn" id="draw-btn" aria-pressed="false" title="Draw a closed line" aria-label="Draw a closed line"><svg class="ic"><use href="#i-draw"></use></svg></button><select id="examples" aria-label="Drawings"></select></div>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="series-wrapper">
+                    <h2>Fourier series</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="series-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <label class="row">
+                            <span class="sign" title="Frequencies, on each side of 0"><svg class="ic"><use href="#i-circles"></use></svg></span>
+                            <input type="range" aria-label="Frequencies, on each side of 0" id="terms-slider" min="0" max="100" step="1">
+                            <span class="val" id="terms-value"></span>
+                        </label>
+                        <label class="row">
+                            <span class="sign" title="Speed"><svg class="ic"><use href="#i-speed"></use></svg></span>
+                            <input type="range" aria-label="Speed" id="speed-slider" min="0.1" max="4" step="0.1">
+                            <span class="val" id="speed-value"></span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="view-wrapper">
+                    <h2>View</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="view-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <div class="toggles">
+                            <label title="Grid"><input type="checkbox" data-shows="grid" aria-label="Grid"><svg class="ic"><use href="#i-grid"></use></svg></label>
+                            <label title="Circles and arms"><input type="checkbox" data-shows="circles" aria-label="Circles and arms"><svg class="ic"><use href="#i-circles"></use></svg></label>
+                            <label title="Your drawing, under the line"><input type="checkbox" data-shows="drawing" aria-label="Your drawing, under the line"><svg class="ic"><use href="#i-draw"></use></svg></label>
+                            <label title="Larger circles first"><input type="checkbox" data-shows="sorted" aria-label="Larger circles first"><svg class="ic"><use href="#i-sort"></use></svg></label>
+                            <label title="Follow the point"><input type="checkbox" id="follow" data-shows="follow" aria-label="Follow the point"><svg class="ic"><use href="#i-follow"></use></svg></label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="about-wrapper">
+                    <h2>About</h2><svg class="ic dropdown-icon collapsed"><use href="#i-down"></use></svg>
+                </button>
+                <div id="about-wrapper" class="collapsible-content">
+                    <div class="box-body about">
+                        <p>Any closed line can be drawn by points that rotate around one another, each a whole number of times. The more there are, the closer they get.</p>
+                        <p>Each <b>coefficient</b> says how large a circle is and where it starts. To find it, the drawing is <b>wound</b> around the origin n times: the coefficient is the centre of what comes out.</p>
+                        <p>Pick the pencil and draw: the line closes by itself. <kbd>Space</kbd> plays and pauses.</p>
+                        <p>The <a href="https://bradwave.github.io/freehandfourier/">first version</a> is from before this suite.</p>
+                    </div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Plots -->
+        <main class="plots-wrapper">
+            <section class="box plot-container tall">
+                <div class="box-head">
+                    <h2>Plane</h2><span class="kind">complex plane</span>
+                    <button type="button" class="icon-btn" id="back-btn" title="One step back" aria-label="One step back"><svg class="ic"><use href="#i-back"></use></svg></button>
+                    <button type="button" class="icon-btn" id="play-btn" title="Play" aria-label="Play"><svg class="ic"><use href="#i-play"></use></svg></button>
+                    <button type="button" class="icon-btn" id="next-btn" title="One step on" aria-label="One step on"><svg class="ic"><use href="#i-next"></use></svg></button>
+                    <button type="button" class="icon-btn" data-zoom="out" title="Zoom out" aria-label="Zoom out"><svg class="ic"><use href="#i-minus"></use></svg></button>
+                    <button type="button" class="icon-btn" data-zoom="in" title="Zoom in" aria-label="Zoom in"><svg class="ic"><use href="#i-plus"></use></svg></button>
+                    <button type="button" class="icon-btn" data-zoom="reset" title="Back to the start" aria-label="Back to the start"><svg class="ic"><use href="#i-center"></use></svg></button>
+                </div>
+                <div class="plot-body"><canvas id="plane-canvas"></canvas></div>
+            </section>
+            <div class="pair">
+            <section class="box plot-container">
+                <div class="box-head">
+                    <h2>Winding</h2><span class="kind">the drawing wound n times</span>
+                    <span class="readout" id="winding-info"></span>
+                    <button type="button" class="icon-btn" data-zoom="reset" title="Back to the start" aria-label="Back to the start"><svg class="ic"><use href="#i-center"></use></svg></button>
+                </div>
+                <div class="plot-body"><canvas id="winding-canvas"></canvas></div>
+            </section>
+            <section class="box plot-container">
+                <div class="box-head">
+                    <h2>Coefficients</h2><span class="kind">by n · click to wind</span>
+                    <span class="readout" id="sizes-info"></span>
+                </div>
+                <div class="plot-body"><canvas id="sizes-canvas"></canvas></div>
+            </section>
+            </div>
+        </main>
+    </div>
+
+    <script src="../shared/dropdown.js"></script>
+    <script src="../shared/plane.js"></script>
+    <script src="js/drawings.js"></script>
+    <script src="js/main.js"></script>
+</body>
+
+</html>

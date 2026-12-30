@@ -91,7 +91,6 @@ const elements = {
     axisToggle: document.getElementById('axis-toggle'),
     reimToggle: document.getElementById('reim-toggle'),
     resetBtn: document.getElementById('reset-btn'),
-    hardReloadBtn: document.getElementById('hard-reload-btn'),
     audioMultSlider: document.getElementById('audio-mult-slider'),
     audioMultDisplay: document.getElementById('audio-mult-display'),
     fftSamplingSlider: document.getElementById('fft-sampling-slider'),
@@ -1594,12 +1593,6 @@ function setupListeners() {
         location.reload();
     });
     
-    if (elements.hardReloadBtn) {
-        elements.hardReloadBtn.addEventListener('click', () => {
-            store.removeItem(STORAGE_KEY);
-            location.reload(true);
-        });
-    }
     
     // Collapsible
     document.querySelectorAll('.section-header-collapsible').forEach(header => {

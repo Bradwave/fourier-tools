@@ -12,17 +12,7 @@
 </head>
 
 <body>
-    <script src="../shared/ui.js"></script>
-
-    <header class="topbar">
-        <button type="button" id="toggle-sidebar-btn" class="icon-btn" onclick="toggleSidebar()" title="Hide controls"
-            aria-label="Hide controls" aria-controls="main-sidebar" aria-expanded="true"><svg class="ic"><use href="#i-panel"></use></svg></button>
-        <svg class="logo"><use href="#logo-drawxy"></use></svg>
-        <h1>drawxy</h1>
-        <nav><a href="https://bradwave.github.io/">bradwave.github.io</a> / <a href="../">fourier-tools</a></nav>
-        <button type="button" id="theme-toggle" class="icon-btn" onclick="toggleTheme()" title="Switch light and dark"
-            aria-label="Switch light and dark"><svg class="ic moon"><use href="#i-moon"></use></svg><svg class="ic sun"><use href="#i-sun"></use></svg></button>
-    </header>
+    <script src="../shared/ui.js" data-tool="drawxy"></script>
 
     <div class="app-container">
         <!-- Controls -->
@@ -34,33 +24,35 @@
                 <div id="brush-wrapper" class="collapsible-content expanded">
                     <div class="box-body">
                         <div class="choice modes">
-                            <button type="button" class="btn" id="mode-draw" aria-pressed="true" onclick="setMode('draw')" title="Draw (D)"><svg class="line" viewBox="0 0 24 24"><path d="M4 20l1-4L16.500 4.500l3 3L8 19zM14 7l3 3"/></svg>Draw</button>
-                            <button type="button" class="btn" id="mode-select" aria-pressed="false" onclick="setMode('select')" title="Select (S)"><svg class="line" viewBox="0 0 24 24"><path d="M6 3l12 9-5.500 1L9.500 19z"/></svg>Select</button>
-                            <button type="button" class="btn" id="mode-erase" aria-pressed="false" onclick="setMode('erase')" title="Erase (E)"><svg class="line" viewBox="0 0 24 24"><path d="M9 19L3.500 13.500 13 4l7 7-8 8zM8 9l7 7M9 19H21"/></svg>Erase</button>
+                            <button type="button" class="btn" id="mode-draw" aria-pressed="true" onclick="setMode('draw')" title="Draw (D)" aria-label="Draw (D)"><svg class="ic"><use href="#i-draw"></use></svg></button>
+                            <button type="button" class="btn" id="mode-select" aria-pressed="false" onclick="setMode('select')" title="Select (S)" aria-label="Select (S)"><svg class="ic"><use href="#i-select"></use></svg></button>
+                            <button type="button" class="btn" id="mode-erase" aria-pressed="false" onclick="setMode('erase')" title="Erase (E)" aria-label="Erase (E)"><svg class="ic"><use href="#i-erase"></use></svg></button>
                         </div>
                         <label class="row">
-                            <span>brush</span>
+                            <span class="sign" title="Brush size"><svg class="ic"><use href="#i-dot"></use></svg></span>
                             <input type="range" id="brush-size-slider" min="1" max="20" value="3" step="1">
                             <span class="val"><span id="brush-size-val">3</span></span>
                         </label>
                         <label class="row">
-                            <span>eraser</span>
+                            <span class="sign" title="Eraser size"><svg class="ic"><use href="#i-erase"></use></svg></span>
                             <input type="range" id="eraser-size-slider" min="5" max="50" value="10" step="1">
                             <span class="val"><span id="eraser-size-val">10</span></span>
                         </label>
-                        <label class="row" title="How far the brush stays behind the pointer: larger, smoother">
-                            <span>laziness</span>
+                        <label class="row">
+                            <span class="sign" title="Laziness: how far the brush stays behind the pointer. Larger, smoother"><svg class="ic"><use href="#i-string"></use></svg></span>
                             <input type="range" id="radius-slider" min="0" max="100" value="10" step="1">
                             <span class="val"><span id="radius-val">10</span></span>
                         </label>
-                        <label class="row" title="How quickly the brush follows the pointer">
-                            <span>friction</span>
+                        <label class="row">
+                            <span class="sign" title="Friction: how quickly the brush follows the pointer"><svg class="ic"><use href="#i-drag"></use></svg></span>
                             <input type="range" id="friction-slider" min="0.05" max="1" value="0.4" step="0.05">
                             <span class="val"><span id="friction-val">0.4</span></span>
                         </label>
-                        <div class="buttons">
-                            <button type="button" class="btn" id="delete-btn" disabled>Delete selected</button>
-                            <button type="button" class="btn" id="clear-btn">Clear all</button>
+                        <div class="buttons four">
+                            <button type="button" class="btn" id="undo-btn" disabled title="Undo" aria-label="Undo"><svg class="ic"><use href="#i-undo"></use></svg></button>
+                            <button type="button" class="btn" id="redo-btn" disabled title="Redo" aria-label="Redo"><svg class="ic"><use href="#i-redo"></use></svg></button>
+                            <button type="button" class="btn" id="delete-btn" disabled title="Delete the selected curve" aria-label="Delete the selected curve"><svg class="ic"><use href="#i-bin"></use></svg></button>
+                            <button type="button" class="btn" id="clear-btn" title="Clear all" aria-label="Clear all"><svg class="ic"><use href="#i-again"></use></svg></button>
                         </div>
                     </div>
                 </div>
@@ -80,17 +72,17 @@
                 <div id="canvas-settings" class="collapsible-content expanded">
                     <div class="box-body">
                         <div class="row">
-                            <span>size</span>
+                            <span class="sign" title="Width and height"><svg class="ic"><use href="#i-size"></use></svg></span>
                             <div class="size">
                                 <input type="number" id="width-input" value="400" aria-label="Width">
                                 ×
                                 <input type="number" id="height-input" value="600" aria-label="Height">
-                                <button type="button" class="btn" id="create-btn" title="Resize the canvas (U)">Update</button>
+                                <button type="button" class="btn" id="create-btn" title="Resize the canvas (U)" aria-label="Resize the canvas"><svg class="ic"><use href="#i-check"></use></svg></button>
                             </div>
                         </div>
-                        <div class="checks">
-                            <label><input type="checkbox" id="grid-check">grid</label>
-                            <label><input type="checkbox" id="cartesian-check">centred axes</label>
+                        <div class="toggles">
+                            <label title="Grid"><input type="checkbox" id="grid-check" aria-label="Grid"><svg class="ic"><use href="#i-grid"></use></svg></label>
+                            <label title="Centred axes"><input type="checkbox" id="cartesian-check" aria-label="Centred axes"><svg class="ic"><use href="#i-centred"></use></svg></label>
                         </div>
                     </div>
                 </div>
@@ -173,8 +165,8 @@
                             <label><input type="checkbox" id="export-selected-only">export only the selected curve</label>
                         </div>
                         <div class="buttons">
-                            <button type="button" class="btn" onclick="exportData()">Export</button>
-                            <button type="button" class="btn" onclick="document.getElementById('import-json-input').click()">Import</button>
+                            <button type="button" class="btn" onclick="exportData()" title="Export to a file" aria-label="Export to a file"><svg class="ic"><use href="#i-save"></use></svg></button>
+                            <button type="button" class="btn" onclick="document.getElementById('import-json-input').click()" title="Import from a file" aria-label="Import from a file"><svg class="ic"><use href="#i-open"></use></svg></button>
                         </div>
                         <input type="file" id="import-json-input" accept=".json" hidden onchange="importData(this)">
                         <p class="hint new-curve">New curve from coordinates</p>
@@ -182,7 +174,7 @@
                         <label class="row"><span>y</span><input type="text" id="import-y" placeholder="[1, 2, ...]" oninput="validateCoordImport()"></label>
                         <div class="buttons">
                             <button type="button" class="btn" id="add-coords-btn" disabled onclick="addDrawingFromCoords()"><svg class="ic"><use href="#i-plus"></use></svg>Curve</button>
-                            <button type="button" class="btn" id="reset-storage-btn" title="Deletes all drawings and settings">Reset</button>
+                            <button type="button" class="btn" id="reset-storage-btn" title="Reset the app: deletes all drawings and settings" aria-label="Reset the app"><svg class="ic"><use href="#i-again"></use></svg></button>
                         </div>
                     </div>
                 </div>

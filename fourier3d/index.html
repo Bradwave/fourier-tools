@@ -12,17 +12,7 @@
 </head>
 
 <body>
-    <script src="../shared/ui.js"></script>
-
-    <header class="topbar">
-        <button type="button" id="toggle-sidebar-btn" class="icon-btn" onclick="toggleSidebar()" title="Hide controls"
-            aria-label="Hide controls" aria-controls="main-sidebar" aria-expanded="true"><svg class="ic"><use href="#i-panel"></use></svg></button>
-        <svg class="logo"><use href="#logo-fourier3d"></use></svg>
-        <h1>Fourier 3D</h1>
-        <nav><a href="https://bradwave.github.io/">bradwave.github.io</a> / <a href="../">fourier-tools</a></nav>
-        <button type="button" id="theme-toggle" class="icon-btn" onclick="toggleTheme()" title="Switch light and dark"
-            aria-label="Switch light and dark"><svg class="ic moon"><use href="#i-moon"></use></svg><svg class="ic sun"><use href="#i-sun"></use></svg></button>
-    </header>
+    <script src="../shared/ui.js" data-tool="fourier3d"></script>
 
     <div class="app-container">
         <!-- Controls -->
@@ -43,7 +33,7 @@
                 <div id="visualization-wrapper" class="collapsible-content expanded">
                     <div class="box-body">
                         <div class="row">
-                            <span>time</span>
+                            <span class="sign" title="Time"><svg class="ic"><use href="#i-time"></use></svg></span>
                             <div class="double-slider-wrapper" id="display-segment-slider">
                                 <div class="double-slider-track"></div>
                                 <div class="double-slider-fill" id="display-segment-fill"></div>
@@ -53,7 +43,7 @@
                             <span class="val" id="display-segment-label"></span>
                         </div>
                         <div class="row">
-                            <span>frequency</span>
+                            <span class="sign" title="Frequency"><svg class="ic"><use href="#i-freq"></use></svg></span>
                             <div class="double-slider-wrapper" id="freq-segment-slider">
                                 <div class="double-slider-track"></div>
                                 <div class="double-slider-fill" id="freq-segment-fill"></div>
@@ -62,22 +52,22 @@
                             </div>
                             <span class="val" id="freq-segment-label"></span>
                         </div>
-                        <label class="row" title="Changes the plots, not the sound">
-                            <span>amplitude</span>
-                            <input type="range" id="global-amp-slider" min="0" max="5" value="1" step="0.1">
+                        <label class="row">
+                            <span class="sign" title="Amplitude. Changes the plots, not the sound"><svg class="ic"><use href="#i-amp"></use></svg></span>
+                            <input type="range" aria-label="Amplitude" id="global-amp-slider" min="0" max="5" value="1" step="0.1">
                             <span class="val">×<span id="global-amp-display">1.0</span></span>
                         </label>
-                        <label class="row" title="High values may slow the page down">
-                            <span>resolution</span>
-                            <input type="range" id="fft-sampling-slider" min="1" max="4" value="2" step="0.5">
+                        <label class="row">
+                            <span class="sign" title="Resolution. High values may slow the page down"><svg class="ic"><use href="#i-fine"></use></svg></span>
+                            <input type="range" aria-label="Resolution" id="fft-sampling-slider" min="1" max="4" value="2" step="0.5">
                         </label>
-                        <div class="checks">
-                            <label><input type="checkbox" id="axis-toggle" checked>grid and axes</label>
-                            <label><input type="checkbox" id="fft-smoothing-toggle" checked>smooth curves</label>
-                            <label><input type="checkbox" id="plane-toggle" checked>Re-Im plane</label>
-                            <label><input type="checkbox" id="reim-toggle">Re, Im parts</label>
-                            <label><input type="checkbox" id="gizmo-toggle" checked>rotation gizmo</label>
-                            <label><input type="checkbox" id="surface-toggle">3D surface</label>
+                        <div class="toggles">
+                            <label title="Grid and axes"><input type="checkbox" id="axis-toggle" aria-label="Grid and axes" checked><svg class="ic"><use href="#i-grid"></use></svg></label>
+                            <label title="Smooth curves"><input type="checkbox" id="fft-smoothing-toggle" aria-label="Smooth curves" checked><svg class="ic"><use href="#i-smooth"></use></svg></label>
+                            <label title="Re-Im plane"><input type="checkbox" id="plane-toggle" aria-label="Re-Im plane" checked><svg class="ic"><use href="#i-plane"></use></svg></label>
+                            <label title="Real and imaginary parts"><input type="checkbox" id="reim-toggle" aria-label="Real and imaginary parts"><svg class="ic"><use href="#i-parts"></use></svg></label>
+                            <label title="Rotation gizmo"><input type="checkbox" id="gizmo-toggle" aria-label="Rotation gizmo" checked><svg class="ic"><use href="#i-axes3"></use></svg></label>
+                            <label title="3D surface"><input type="checkbox" id="surface-toggle" aria-label="3D surface"><svg class="ic"><use href="#i-surface"></use></svg></label>
                         </div>
                     </div>
                 </div>
@@ -89,14 +79,14 @@
                 </button>
                 <div id="audio-wrapper" class="collapsible-content expanded">
                     <div class="box-body">
-                        <label class="row" title="Makes the frequencies high enough to hear">
-                            <span>frequency</span>
-                            <input type="range" id="audio-mult-slider" min="10" max="200" value="50" step="10">
+                        <label class="row">
+                            <span class="sign" title="Frequency. Makes the frequencies high enough to hear"><svg class="ic"><use href="#i-freq"></use></svg></span>
+                            <input type="range" aria-label="Frequency" id="audio-mult-slider" min="10" max="200" value="50" step="10">
                             <span class="val">×<span id="audio-mult-display">50</span></span>
                         </label>
                         <label class="row">
-                            <span>volume</span>
-                            <input type="range" id="master-vol-slider" min="0" max="1" value="0.5" step="0.05">
+                            <span class="sign" title="Volume"><svg class="ic"><use href="#i-volume"></use></svg></span>
+                            <input type="range" aria-label="Volume" id="master-vol-slider" min="0" max="1" value="0.5" step="0.05">
                             <span class="val" id="master-vol-display">0.5</span>
                         </label>
                     </div>
@@ -108,11 +98,10 @@
                     <h2>File</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
                 </button>
                 <div id="io-wrapper" class="collapsible-content expanded">
-                    <div class="box-body buttons">
-                        <button type="button" class="btn" onclick="exportComponents()">Export</button>
-                        <button type="button" class="btn" onclick="triggerImport()">Import</button>
-                        <button type="button" class="btn" id="reset-btn">Reset</button>
-                        <button type="button" class="btn" id="hard-reload-btn" title="Resets the app and frees its memory">Reload and clean</button>
+                    <div class="box-body buttons three">
+                        <button type="button" class="btn" onclick="exportComponents()" title="Export the waves to a file" aria-label="Export the waves to a file"><svg class="ic"><use href="#i-save"></use></svg></button>
+                        <button type="button" class="btn" onclick="triggerImport()" title="Import the waves from a file" aria-label="Import the waves from a file"><svg class="ic"><use href="#i-open"></use></svg></button>
+                        <button type="button" class="btn" id="reset-btn" title="Reset the app" aria-label="Reset the app"><svg class="ic"><use href="#i-again"></use></svg></button>
                         <input type="file" id="import-file" hidden accept=".json" onchange="importComponents(this)">
                     </div>
                 </div>

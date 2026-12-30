@@ -84,7 +84,6 @@ const elements = {
     gizmoToggle: document.getElementById('gizmo-toggle'),
     planeToggle: document.getElementById('plane-toggle'),
     resetBtn: document.getElementById('reset-btn'),
-    hardReloadBtn: document.getElementById('hard-reload-btn'),
     audioMultSlider: document.getElementById('audio-mult-slider'),
     audioMultDisplay: document.getElementById('audio-mult-display'),
     fftSamplingSlider: document.getElementById('fft-sampling-slider'),
@@ -473,32 +472,6 @@ function setupListeners() {
         location.reload();
     });
 
-    if (elements.hardReloadBtn) {
-        elements.hardReloadBtn.addEventListener('click', async () => {
-            // 1. Reset persistent high-memory settings (like 4x Sampling) to defaults
-            store.removeItem(STORAGE_KEY);
-            sessionStorage.clear();
-
-            
-            // 2. Explicitly dump large data buffers immediately
-            state.buffers.complexSignal = [];
-            state.buffers.displaySignal = [];
-            state.buffers.fftEven = [];
-            state.buffers.fftOdd = [];
-
-            if ('caches' in window) {
-                try {
-                    const cacheNames = await caches.keys();
-                    await Promise.all(cacheNames.map(name => caches.delete(name)));
-                } catch (e) {
-                    console.error("Failed to clear caches:", e);
-                }
-            }
-            
-            // 3. Force server reload to clear generic browser heap/DOM memory
-            location.reload(true);
-        });
-    }
 
     elements.axisToggle.addEventListener('change', (e) => {
         state.showAxis = e.target.checked;

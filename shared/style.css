@@ -203,6 +203,20 @@ button {
     color: var(--accent);
 }
 
+/* The label of an icon, under the pointer */
+.tip {
+    position: fixed;
+    inset: auto;
+    max-width: min(18rem, calc(100vw - 1rem));
+    margin: 0;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid var(--ink);
+    background: var(--bg);
+    font: 0.72rem/1.4 var(--mono);
+    color: var(--ink);
+    pointer-events: none;
+}
+
 /* Top strip */
 .topbar {
     display: flex;
@@ -218,16 +232,20 @@ button {
 }
 
 .topbar nav {
+    display: flex;
     flex: 1;
     min-width: 0;
     margin-left: 0.25rem;
-    padding-left: 0.8rem;
+    padding-left: 0.6rem;
     border-left: 1px solid var(--border);
-    overflow: hidden;
     font: 0.75rem/1.5 var(--mono);
-    text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--muted);
+}
+
+.topbar nav .ic {
+    width: 18px;
+    height: 18px;
 }
 
 .logo {
@@ -360,6 +378,16 @@ body:not(.sidebar-collapsed) .plots-wrapper {
     color: var(--muted);
 }
 
+/* With an icon as a label */
+.row:has(> .sign) {
+    grid-template-columns: 1.1rem minmax(0, 1fr) 4.6rem;
+}
+
+.sign .ic {
+    width: 16px;
+    height: 16px;
+}
+
 .val {
     text-align: right;
     white-space: nowrap;
@@ -390,6 +418,11 @@ body:not(.sidebar-collapsed) .plots-wrapper {
     height: 12px;
 }
 
+.btn .ic:only-child {
+    width: 15px;
+    height: 15px;
+}
+
 .btn:hover {
     border-color: var(--accent);
     color: var(--accent);
@@ -417,6 +450,14 @@ body:not(.sidebar-collapsed) .plots-wrapper {
     gap: 0.35rem;
 }
 
+.buttons.three {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.buttons.four {
+    grid-template-columns: repeat(4, 1fr);
+}
+
 .checks {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -437,6 +478,59 @@ body:not(.sidebar-collapsed) .plots-wrapper {
 
 .checks label:hover {
     color: var(--ink);
+}
+
+/* Things to show or hide, each an icon over its checkbox */
+.toggles {
+    display: flex;
+    margin-top: 0.45rem;
+}
+
+.toggles label {
+    position: relative;
+    display: grid;
+    flex: 1;
+    place-items: center;
+    height: 1.9rem;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.toggles label + label {
+    margin-left: -1px;
+}
+
+.toggles .ic {
+    width: 17px;
+    height: 17px;
+}
+
+.toggles input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+}
+
+.toggles label:has(:checked) {
+    z-index: 1;
+    border-color: var(--accent);
+    background: var(--accent-wash);
+    color: var(--accent);
+}
+
+.toggles label:hover {
+    z-index: 2;
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.toggles label:has(:focus-visible) {
+    z-index: 2;
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 .about {
@@ -634,7 +728,10 @@ body:not(.sidebar-collapsed) .plots-wrapper {
     border-bottom: 1px solid var(--border);
 }
 
-.wave-list + .buttons {
+.wave-tools {
+    display: grid;
+    grid-template-columns: repeat(3, 2.1rem) minmax(0, 1fr);
+    gap: 0.35rem;
     padding-top: var(--inset);
 }
 
@@ -643,6 +740,11 @@ body:not(.sidebar-collapsed) .plots-wrapper {
     align-items: center;
     gap: 0.6rem;
     padding: 0 0.4rem 0 0;
+}
+
+.wave-head:has(.wave-open:hover),
+.curve:has(.wave-open:hover) {
+    background: var(--accent-wash);
 }
 
 .wave-open {
@@ -677,10 +779,6 @@ body:not(.sidebar-collapsed) .plots-wrapper {
 
 .wave-open[aria-expanded="true"] .ic {
     transform: none;
-}
-
-.wave-open:hover {
-    background: var(--accent-wash);
 }
 
 .wave-open:hover :is(span, .ic),
@@ -986,6 +1084,23 @@ input[type="number"]:focus-visible {
     background: var(--second);
 }
 
+/* With a pointer the button for the picture comes up on the plot; with a finger there is no room for it */
+.picture-btn {
+    display: none;
+}
+
+@media (hover: hover) {
+    .picture-btn {
+        display: inline-flex;
+        opacity: 0;
+    }
+
+    .plot-container:hover .picture-btn,
+    .picture-btn:focus-visible {
+        opacity: 1;
+    }
+}
+
 .plot-body {
     position: relative;
     flex: 1;
@@ -1013,9 +1128,6 @@ input[type="number"]:focus-visible {
         padding-block: 0.25rem;
     }
 
-    .topbar nav {
-        visibility: hidden;
-    }
 
     #toggle-sidebar-btn .ic {
         transform: rotate(-90deg);
@@ -1072,6 +1184,14 @@ input[type="number"]:focus-visible {
         min-height: 2.25rem;
     }
 
+    .toggles label {
+        height: 2.4rem;
+    }
+
+    .wave-tools {
+        grid-template-columns: repeat(3, 2.75rem) minmax(0, 1fr);
+    }
+
     .grip::before {
         inset: -14px;
     }
@@ -1088,5 +1208,12 @@ input[type="number"]:focus-visible {
     input[type="range"],
     .double-slider-wrapper {
         height: 2.25rem;
+    }
+}
+
+/* No room for the other tools: the logo leads to all of them */
+@media (max-width: 640px) {
+    .topbar nav {
+        visibility: hidden;
     }
 }

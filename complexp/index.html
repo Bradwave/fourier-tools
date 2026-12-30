@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="The Taylor series of the complex exponential, one arrow for each term.">
+    <title>ComplExp</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="../shared/style.css">
+    <link rel="stylesheet" href="../shared/plane.css">
+</head>
+
+<body>
+    <script src="../shared/ui.js" data-tool="complexp"></script>
+
+    <div class="app-container">
+        <!-- Controls -->
+        <aside class="sidebar" id="main-sidebar">
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="number-wrapper">
+                    <h2>Exponential</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="number-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <p class="formula" id="formula"><math><mi>r</mi><msup><mi>e</mi><mrow><mi>i</mi><mi>x</mi></mrow></msup><mo>=</mo><mi>r</mi><mo>+</mo><mi>r</mi><mi>i</mi><mi>x</mi><mo>−</mo><mi>r</mi><mfrac><msup><mi>x</mi><mn>2</mn></msup><mrow><mn>2</mn><mo>!</mo></mrow></mfrac><mo>−</mo><mi>r</mi><mi>i</mi><mfrac><msup><mi>x</mi><mn>3</mn></msup><mrow><mn>3</mn><mo>!</mo></mrow></mfrac><mo>+</mo><mo>…</mo></math></p>
+                        <div class="row playing">
+                            <b>x</b>
+                            <input type="range" aria-label="x, the angle" id="x-slider" min="-12.56637" max="12.56637" step="0.01">
+                            <span class="val" id="x-value"></span>
+                            <button type="button" class="icon-btn" id="x-play"></button>
+                        </div>
+                        <div class="row playing">
+                            <b>r</b>
+                            <input type="range" aria-label="r, the distance from the origin" id="r-slider" min="0" max="10" step="0.1">
+                            <span class="val" id="r-value"></span>
+                            <button type="button" class="icon-btn" id="r-play"></button>
+                        </div>
+                        <div class="choice values" role="group" aria-label="Values of x"><button type="button" class="btn" data-x="-1">−π</button><button type="button" class="btn" data-x="0">0</button><button type="button" class="btn" data-x="0.5">π/2</button><button type="button" class="btn" data-x="1">π</button><button type="button" class="btn" data-x="2">2π</button><button type="button" class="btn" data-x="4">4π</button></div>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="terms-wrapper">
+                    <h2>Terms</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="terms-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <label class="row">
+                            <span class="sign" title="Number of terms"><svg class="ic"><use href="#i-sum"></use></svg></span>
+                            <input type="range" aria-label="Number of terms" id="terms-slider" min="1" max="40" step="1">
+                            <span class="val" id="terms-value"></span>
+                        </label>
+                        <dl class="readings"><dt>sum</dt><dd id="sum-value"></dd><dt>r (cos x + i sin x)</dt><dd id="goal-value"></dd><dt>distance</dt><dd id="distance-value"></dd></dl>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="view-wrapper">
+                    <h2>View</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="view-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <div class="toggles">
+                            <label title="Grid"><input type="checkbox" data-shows="grid" aria-label="Grid"><svg class="ic"><use href="#i-grid"></use></svg></label>
+                            <label title="Circle and angle"><input type="checkbox" data-shows="angle" aria-label="Circle and angle"><svg class="ic"><use href="#i-angle"></use></svg></label>
+                            <label title="Real terms first, then the imaginary ones"><input type="checkbox" data-shows="sorted" aria-label="Real terms first, then the imaginary ones"><svg class="ic"><use href="#i-sort"></use></svg></label>
+                        </div>
+                        <div class="buttons one"><button type="button" class="btn" id="reset-btn" title="Reset the app" aria-label="Reset the app"><svg class="ic"><use href="#i-again"></use></svg></button></div>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="about-wrapper">
+                    <h2>About</h2><svg class="ic dropdown-icon collapsed"><use href="#i-down"></use></svg>
+                </button>
+                <div id="about-wrapper" class="collapsible-content">
+                    <div class="box-body about">
+                        <p>The <b>Taylor series</b> of the exponential works for imaginary numbers too. Each term is an arrow, and the next one starts where it ends.</p>
+                        <p>Multiplying by <b>i</b> is a quarter of a turn: the terms point right, up, left, down, and right again. However long the way, it ends on the circle, at the angle x.</p>
+                        <p>With the <b>real terms first</b>, the way across is r cos x and the way up is r sin x.</p>
+                        <p>Drag the point to change x and r. Click on the plot of the terms to choose how many there are.</p>
+                        <p>The <a href="https://bradwave.github.io/complexp/">first version</a> is from before this suite.</p>
+                    </div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Plots -->
+        <main class="plots-wrapper">
+            <section class="box plot-container tall">
+                <div class="box-head">
+                    <h2>Plane</h2><span class="kind">complex plane · drag the point</span>
+                    <span class="legend"><span>real</span><span class="im">imaginary</span></span>
+                    <button type="button" class="icon-btn" data-zoom="out" title="Zoom out" aria-label="Zoom out"><svg class="ic"><use href="#i-minus"></use></svg></button>
+                    <button type="button" class="icon-btn" data-zoom="in" title="Zoom in" aria-label="Zoom in"><svg class="ic"><use href="#i-plus"></use></svg></button>
+                    <button type="button" class="icon-btn" data-zoom="reset" title="Back to the start" aria-label="Back to the start"><svg class="ic"><use href="#i-center"></use></svg></button>
+                </div>
+                <div class="plot-body"><canvas id="plane-canvas"></canvas></div>
+            </section>
+            <section class="box plot-container">
+                <div class="box-head">
+                    <h2>Terms</h2><span class="kind">length · click to stop there</span>
+                    <span class="readout" id="term-info"></span>
+                </div>
+                <div class="plot-body"><canvas id="terms-canvas"></canvas></div>
+            </section>
+        </main>
+    </div>
+
+    <script src="../shared/plane.js"></script>
+    <script src="js/main.js"></script>
+</body>
+
+</html>

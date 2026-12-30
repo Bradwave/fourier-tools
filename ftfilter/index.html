@@ -13,17 +13,7 @@
 </head>
 
 <body>
-    <script src="../shared/ui.js"></script>
-
-    <header class="topbar">
-        <button type="button" id="toggle-sidebar-btn" class="icon-btn" onclick="toggleSidebar()" title="Hide controls"
-            aria-label="Hide controls" aria-controls="main-sidebar" aria-expanded="true"><svg class="ic"><use href="#i-panel"></use></svg></button>
-        <svg class="logo"><use href="#logo-ftfilter"></use></svg>
-        <h1>FT Filter</h1>
-        <nav><a href="https://bradwave.github.io/">bradwave.github.io</a> / <a href="../">fourier-tools</a></nav>
-        <button type="button" id="theme-toggle" class="icon-btn" onclick="toggleTheme()" title="Switch light and dark"
-            aria-label="Switch light and dark"><svg class="ic moon"><use href="#i-moon"></use></svg><svg class="ic sun"><use href="#i-sun"></use></svg></button>
-    </header>
+    <script src="../shared/ui.js" data-tool="ftfilter"></script>
 
     <div class="app-container">
         <!-- Controls -->
@@ -35,20 +25,20 @@
                 <div id="filter-settings-wrapper" class="collapsible-content expanded">
                     <div class="box-body">
                         <div class="row">
-                            <span>shape</span>
+                            <span class="sign" title="Shape"><svg class="ic"><use href="#i-shape"></use></svg></span>
                             <div class="choice">
                                 <button type="button" class="btn" id="filter-square" aria-pressed="true" onclick="setFilterType('square')" title="Square: only these frequencies" aria-label="Square: only these frequencies"><svg class="line" viewBox="0 0 24 24"><path d="M3 19V6H21V19"/></svg></button>
                                 <button type="button" class="btn" id="filter-gaussian" aria-pressed="false" onclick="setFilterType('gaussian')" title="Gaussian: fades at the edges" aria-label="Gaussian: fades at the edges"><svg class="line" viewBox="0 0 24 24"><path d="M2 19C8 19 9 5 12 5S16 19 22 19"/></svg></button>
                             </div>
                         </div>
                         <label class="row">
-                            <span>centre</span>
-                            <input type="range" id="filter-center-slider" min="0" max="50" value="10" step="0.5">
+                            <span class="sign" title="Centre"><svg class="ic"><use href="#i-middle"></use></svg></span>
+                            <input type="range" aria-label="Centre" id="filter-center-slider" min="0" max="50" value="10" step="0.5">
                             <span class="val"><span id="filter-center-display">10 Hz</span></span>
                         </label>
                         <label class="row">
-                            <span>width</span>
-                            <input type="range" id="filter-width-slider" min="1" max="50" value="5" step="0.5">
+                            <span class="sign" title="Width"><svg class="ic"><use href="#i-width"></use></svg></span>
+                            <input type="range" aria-label="Width" id="filter-width-slider" min="1" max="50" value="5" step="0.5">
                             <span class="val"><span id="filter-width-display">5 Hz</span></span>
                         </label>
                     </div>
@@ -62,10 +52,10 @@
                 <div id="components-wrapper" class="collapsible-content expanded">
                     <div class="box-body signal-mode">
                         <div class="row">
-                            <span>signal</span>
+                            <span class="sign" title="Signal"><svg class="ic"><use href="#i-envelope"></use></svg></span>
                             <div class="choice">
-                                <button type="button" class="btn" id="mode-ideal" aria-pressed="true" onclick="setSignalMode('ideal')" title="Waves that last forever">Ideal</button>
-                                <button type="button" class="btn" id="mode-real" aria-pressed="false" onclick="setSignalMode('real')" title="Waves with a start, an end and an envelope">Real</button>
+                                <button type="button" class="btn" id="mode-ideal" aria-pressed="true" onclick="setSignalMode('ideal')" title="Ideal: waves that last forever" aria-label="Ideal: waves that last forever"><svg class="ic"><use href="#i-ideal"></use></svg></button>
+                                <button type="button" class="btn" id="mode-real" aria-pressed="false" onclick="setSignalMode('real')" title="Real: waves with a start, an end and an envelope" aria-label="Real: waves with a start, an end and an envelope"><svg class="ic"><use href="#i-real"></use></svg></button>
                             </div>
                         </div>
                     </div>
@@ -80,7 +70,7 @@
                 <div id="visualization-wrapper" class="collapsible-content expanded">
                     <div class="box-body">
                         <div class="row">
-                            <span>time</span>
+                            <span class="sign" title="Time"><svg class="ic"><use href="#i-time"></use></svg></span>
                             <div class="double-slider-wrapper" id="display-segment-slider">
                                 <div class="double-slider-track"></div>
                                 <div class="double-slider-fill" id="display-segment-fill"></div>
@@ -89,12 +79,12 @@
                             </div>
                             <span class="val" id="display-segment-label"></span>
                         </div>
-                        <label class="row" title="Smooths the plots, not the sound">
-                            <span>smoothing</span>
-                            <input type="range" id="smoothing-slider" min="0" max="0.95" value="0" step="0.05">
+                        <label class="row">
+                            <span class="sign" title="Smoothing. Smooths the plots, not the sound"><svg class="ic"><use href="#i-smooth"></use></svg></span>
+                            <input type="range" aria-label="Smoothing" id="smoothing-slider" min="0" max="0.95" value="0" step="0.05">
                         </label>
-                        <div class="checks">
-                            <label><input type="checkbox" id="axis-toggle" checked>grid and axes</label>
+                        <div class="toggles">
+                            <label title="Grid and axes"><input type="checkbox" id="axis-toggle" aria-label="Grid and axes" checked><svg class="ic"><use href="#i-grid"></use></svg></label>
                         </div>
                     </div>
                 </div>
@@ -106,14 +96,14 @@
                 </button>
                 <div id="audio-wrapper" class="collapsible-content expanded">
                     <div class="box-body">
-                        <label class="row" title="Makes the frequencies high enough to hear">
-                            <span>frequency</span>
-                            <input type="range" id="audio-mult-slider" min="10" max="200" value="50" step="10">
+                        <label class="row">
+                            <span class="sign" title="Frequency. Makes the frequencies high enough to hear"><svg class="ic"><use href="#i-freq"></use></svg></span>
+                            <input type="range" aria-label="Frequency" id="audio-mult-slider" min="10" max="200" value="50" step="10">
                             <span class="val">×<span id="audio-mult-display">50</span></span>
                         </label>
                         <label class="row">
-                            <span>volume</span>
-                            <input type="range" id="master-vol-slider" min="0" max="1" value="0.5" step="0.05">
+                            <span class="sign" title="Volume"><svg class="ic"><use href="#i-volume"></use></svg></span>
+                            <input type="range" aria-label="Volume" id="master-vol-slider" min="0" max="1" value="0.5" step="0.05">
                             <span class="val"><span id="master-vol-display">0.5</span></span>
                         </label>
                     </div>
@@ -125,10 +115,10 @@
                     <h2>File</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
                 </button>
                 <div id="io-wrapper" class="collapsible-content expanded">
-                    <div class="box-body buttons">
-                        <button type="button" class="btn" onclick="exportComponents()">Export</button>
-                        <button type="button" class="btn" onclick="triggerImport()">Import</button>
-                        <button type="button" class="btn" id="reset-btn">Reset</button>
+                    <div class="box-body buttons three">
+                        <button type="button" class="btn" onclick="exportComponents()" title="Export the waves to a file" aria-label="Export the waves to a file"><svg class="ic"><use href="#i-save"></use></svg></button>
+                        <button type="button" class="btn" onclick="triggerImport()" title="Import the waves from a file" aria-label="Import the waves from a file"><svg class="ic"><use href="#i-open"></use></svg></button>
+                        <button type="button" class="btn" id="reset-btn" title="Reset the app" aria-label="Reset the app"><svg class="ic"><use href="#i-again"></use></svg></button>
                         <input type="file" id="import-file" hidden accept=".json" onchange="importComponents(this)">
                     </div>
                 </div>

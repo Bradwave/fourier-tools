@@ -1,0 +1,128 @@
+/* For the tools that draw on the complex plane: complexp, trigonopoly, freehandfourier */
+
+.plot-container.tall {
+    flex: 3;
+}
+
+.pair {
+    display: flex;
+    flex: 1.5;
+    gap: var(--gap);
+    min-height: 0;
+}
+
+#plane-canvas,
+#winding-canvas {
+    cursor: grab;
+}
+
+#plane-canvas.held,
+#winding-canvas.held {
+    cursor: grabbing;
+}
+
+.drawing #plane-canvas {
+    cursor: crosshair;
+}
+
+#terms-canvas,
+#sizes-canvas {
+    cursor: pointer;
+}
+
+.formula {
+    margin: 0 0 0.5rem;
+    padding: 0.3rem 0 0.5rem;
+    overflow: auto hidden;
+    font-size: 1rem;
+    text-align: center;
+    color: var(--ink);
+}
+
+/* A row with its play button */
+.row.playing {
+    grid-template-columns: 1.1rem minmax(0, 1fr) 3.6rem 1.6rem;
+}
+
+.row b,
+.terms b {
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.values {
+    margin-top: 0.45rem;
+}
+
+.readings {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    margin: 0.35rem 0 0;
+    font: 0.75rem/1.75 var(--mono);
+    color: var(--muted);
+}
+
+.readings dd {
+    margin: 0;
+    text-align: right;
+    white-space: nowrap;
+    color: var(--ink);
+}
+
+.buttons.one {
+    grid-template-columns: 1fr;
+    margin-top: 0.45rem;
+}
+
+/* One line for each term: n, r, θ */
+.terms {
+    display: grid;
+    grid-template-columns: 1.6rem minmax(0, 1fr) 2.3rem minmax(0, 1fr) 2.3rem 1.6rem;
+    align-items: center;
+    gap: 0 0.45rem;
+    margin-right: -0.45rem;
+    font: 0.75rem/1.6 var(--mono);
+}
+
+.terms .left {
+    color: var(--accent);
+}
+
+.terms .right {
+    color: var(--second);
+}
+
+.term-tools,
+.drawing-tools {
+    display: grid;
+    grid-template-columns: repeat(4, 2.1rem) minmax(0, 1fr);
+    gap: 0.35rem;
+    margin-top: 0.6rem;
+}
+
+.drawing-tools {
+    grid-template-columns: 2.1rem minmax(0, 1fr);
+    margin-top: 0;
+}
+
+.about a {
+    color: var(--accent);
+}
+
+@media (max-width: 768px) {
+    .pair {
+        flex: 1;
+    }
+
+    #sizes-info {
+        display: none;
+    }
+
+    .term-tools {
+        grid-template-columns: repeat(4, 2.5rem) minmax(0, 1fr);
+    }
+
+    .drawing-tools {
+        grid-template-columns: 2.75rem minmax(0, 1fr);
+    }
+}

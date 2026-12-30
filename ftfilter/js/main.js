@@ -1137,7 +1137,8 @@ const waves = wavesPanel({
     set: all => { state.components = all; },
     make: (freq, amp) => new SignalComponent(freq, amp),
     changed: saveState,
-    timed
+    timed,
+    needTimed: () => { state.signalMode = 'real'; updateToggleUI(); }
 });
 
 function init() {

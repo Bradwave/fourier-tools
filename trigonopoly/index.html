@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Trigonometric polynomials: closed lines drawn by points that rotate around one another.">
+    <title>TrigonoPoly</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="../shared/style.css">
+    <link rel="stylesheet" href="../shared/dropdown.css">
+    <link rel="stylesheet" href="../shared/plane.css">
+</head>
+
+<body>
+    <script src="../shared/ui.js" data-tool="trigonopoly"></script>
+
+    <div class="app-container">
+        <!-- Controls -->
+        <aside class="sidebar" id="main-sidebar">
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="terms-wrapper">
+                    <h2>Terms</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="terms-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <div class="formula" id="formula"></div>
+                        <div class="terms" id="terms"></div>
+                        <div class="term-tools"><button type="button" class="btn" id="more-btn" title="Faster terms" aria-label="Faster terms"><svg class="ic"><use href="#i-plus"></use></svg></button><button type="button" class="btn" id="zero-btn" title="All to zero" aria-label="All to zero"><svg class="ic"><use href="#i-zero"></use></svg></button><button type="button" class="btn" id="chance-btn" title="Something at random" aria-label="Something at random"><svg class="ic"><use href="#i-dice"></use></svg></button><button type="button" class="btn" id="desmos-btn" title="Copy for Desmos" aria-label="Copy for Desmos"><svg class="ic"><use href="#i-copy"></use></svg></button><select id="examples" aria-label="Examples"></select></div>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="view-wrapper">
+                    <h2>View</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="view-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <label class="row">
+                            <span class="sign" title="Speed"><svg class="ic"><use href="#i-speed"></use></svg></span>
+                            <input type="range" aria-label="Speed" id="speed-slider" min="0.1" max="4" step="0.1">
+                            <span class="val" id="speed-value"></span>
+                        </label>
+                        <div class="toggles">
+                            <label title="Grid"><input type="checkbox" data-shows="grid" aria-label="Grid"><svg class="ic"><use href="#i-grid"></use></svg></label>
+                            <label title="Circles and arms"><input type="checkbox" data-shows="circles" aria-label="Circles and arms"><svg class="ic"><use href="#i-circles"></use></svg></label>
+                            <label title="Line"><input type="checkbox" data-shows="line" aria-label="Line"><svg class="ic"><use href="#i-line"></use></svg></label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="about-wrapper">
+                    <h2>About</h2><svg class="ic dropdown-icon collapsed"><use href="#i-down"></use></svg>
+                </button>
+                <div id="about-wrapper" class="collapsible-content">
+                    <div class="box-body about">
+                        <p>Each term is a point that rotates around the one before it: <b>n</b> is its speed, <b>r</b> its distance and <b>θ</b> the angle it starts from. Together they draw a closed line.</p>
+                        <p>With a positive n it turns counterclockwise, with a negative one clockwise.</p>
+                        <p>Drag the end of an arm to change r and θ. <kbd>Space</kbd> plays and pauses.</p>
+                        <p>The <a href="https://bradwave.github.io/trigonopoly/">first version</a> is from before this suite.</p>
+                    </div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Plots -->
+        <main class="plots-wrapper">
+            <section class="box plot-container tall">
+                <div class="box-head">
+                    <h2>Plane</h2><span class="kind">complex plane · drag an arm</span>
+                    <button type="button" class="icon-btn" id="back-btn" title="One step back" aria-label="One step back"><svg class="ic"><use href="#i-back"></use></svg></button>
+                    <button type="button" class="icon-btn" id="play-btn" title="Play" aria-label="Play"><svg class="ic"><use href="#i-play"></use></svg></button>
+                    <button type="button" class="icon-btn" id="next-btn" title="One step on" aria-label="One step on"><svg class="ic"><use href="#i-next"></use></svg></button>
+                    <button type="button" class="icon-btn" data-zoom="out" title="Zoom out" aria-label="Zoom out"><svg class="ic"><use href="#i-minus"></use></svg></button>
+                    <button type="button" class="icon-btn" data-zoom="in" title="Zoom in" aria-label="Zoom in"><svg class="ic"><use href="#i-plus"></use></svg></button>
+                    <button type="button" class="icon-btn" data-zoom="reset" title="Back to the start" aria-label="Back to the start"><svg class="ic"><use href="#i-center"></use></svg></button>
+                </div>
+                <div class="plot-body"><canvas id="plane-canvas"></canvas></div>
+            </section>
+            <section class="box plot-container">
+                <div class="box-head">
+                    <h2>Coordinates</h2><span class="kind">against t</span>
+                    <span class="legend"><span>x</span><span class="im">y</span></span>
+                    <span class="readout freq" id="time-info"></span>
+                </div>
+                <div class="plot-body"><canvas id="time-canvas"></canvas></div>
+            </section>
+        </main>
+    </div>
+
+    <script src="../shared/dropdown.js"></script>
+    <script src="../shared/plane.js"></script>
+    <script src="js/main.js"></script>
+</body>
+
+</html>
