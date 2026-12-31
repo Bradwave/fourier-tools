@@ -105,17 +105,41 @@
     margin-top: 0;
 }
 
+.icon-btn[aria-pressed="true"] {
+    color: var(--accent);
+}
+
 .about a {
     color: var(--accent);
+}
+
+/* Two plots side by side with little room for their buttons: the large view has them all */
+@media (max-width: 1000px) {
+    .pair .plot-container:not(.large) .picture-btn,
+    .pair .plot-container:not(.large) #near-btn ~ [data-zoom] {
+        display: none;
+    }
+
+    .pair .plot-container:not(.large) .readout {
+        word-spacing: -0.4em;
+    }
+}
+
+@media (max-width: 850px) {
+    .plot-container:not(.large) #sizes-info {
+        display: none;
+    }
+}
+
+@media (max-width: 350px) {
+    .plot-container:not(.large) #winding-info {
+        display: none;
+    }
 }
 
 @media (max-width: 768px) {
     .pair {
         flex: 1;
-    }
-
-    .plot-container:not(.full) #sizes-info {
-        display: none;
     }
 
     .term-tools {

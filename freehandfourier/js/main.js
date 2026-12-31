@@ -1,6 +1,6 @@
 // A closed line drawn by hand, put back together by points that rotate around one another: its Fourier coefficients.
 
-const POINTS = 512, MOST = 100, SIZE = 3; // points of the line, frequencies on each side, half the width of a drawing
+const POINTS = 512, MOST = 100, SIZE = 3, WINDING = 4.4; // points of the line, frequencies on each side, half the width of a drawing and of the winding
 
 const state = { example: 'A cat', points: null, terms: 20, speed: 1, grid: true, circles: true, drawing: true, sorted: false, follow: false };
 const save = remember('freehandfourier_state_v1', state);
@@ -43,6 +43,7 @@ function load(line) {
     points = evenly(centred(line), POINTS);
     all = coefficients(points, MOST);
     chosen = all.slice(1).reduce((a, b) => b.r > a.r ? b : a).n;
+    if (near) closer(true);
     compute();
 }
 
@@ -120,24 +121,78 @@ function draw(on) {
 }
 $('draw-btn').addEventListener('click', () => draw(!drawing));
 
-/* ---- One coefficient: the drawing wound n times, and its centre ---- */
+/* ---- One coefficient: the drawing wound n times, and its centre. The centres for the other n are small points ---- */
 
-plane($('winding-canvas'), {
-    half: 4.4,
+const colourOf = n => n > 0 ? C.accent : n ? C.second : C.muted;
+const centreOf = ({ r, phase }) => [r * Math.cos(phase), r * Math.sin(phase)];
+
+const winding = plane($('winding-canvas'), {
+    half: WINDING,
     grid: () => state.grid,
     draw(ctx, p) {
-        const n = lit ?? chosen, { r, phase } = all.find(term => term.n === n), colour = n > 0 ? C.accent : n ? C.second : C.muted;
+        const n = lit ?? chosen, colour = colourOf(n);
         const wound = points.map(([x, y], k) => {
             const a = -TURN * n * k / points.length, c = Math.cos(a), s = Math.sin(a);
             return [x * c - y * s, x * s + y * c];
         });
         trail(ctx, wound.map(p.at), fade(C.ink, 0.45), 1.2, true);
-        const centre = p.at([r * Math.cos(phase), r * Math.sin(phase)]);
-        arrow(ctx, p.at([0, 0]), centre, colour, 2.5, 10);
+        const centre = p.at(centreOf(all.find(term => term.n === n)));
+        arrow(ctx, p.at([0, 0]), centre, fade(colour, 0.5), 2, 10);
+        // Faint those that are not among the terms, as in the bars; the slower ones are on top
+        const size = limit(Math.min(p.w, p.h) / 130, 2, 3.5);
+        for (const term of all.filter(({ n }) => Math.abs(n) <= reach()).reverse()) {
+            const place = p.at(centreOf(term));
+            ctx.beginPath();
+            ctx.arc(...place, size, 0, TURN);
+            ctx.fillStyle = fade(colourOf(term.n), Math.abs(term.n) <= state.terms ? 1 : 0.35);
+            ctx.fill();
+            ring(ctx, place, size + 0.5, C.bg); // apart from the one behind
+        }
         dot(ctx, centre, 4, colour);
         $('winding-info').textContent = minus(`n = ${n}`);
     }
 });
+
+// Close enough to tell the points apart: all but the largest, which would keep the others in a corner
+let near = false;
+function closer(on) {
+    near = on;
+    press('near-btn', on);
+    winding.reset();
+    if (!on) return;
+    const [, second] = all.map(({ r }) => r).sort((a, b) => b - a);
+    winding.zoom(WINDING / Math.max(1.25 * second, 1e-3));
+}
+$('near-btn').addEventListener('click', () => closer(!near));
+$('winding-canvas').closest('.box').querySelector('[data-zoom="reset"]').addEventListener('click', () => closer(false));
+
+// A point under the pointer shows its winding, a click keeps it
+{
+    const canvas = $('winding-canvas');
+    let from = null;
+    const under = (e, near) => {
+        const box = canvas.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+        const far = term => { const [a, b] = winding.at(centreOf(term)); return Math.hypot(a - x, b - y); };
+        const best = all.filter(({ n }) => Math.abs(n) <= reach()).reduce((a, b) => far(b) < far(a) ? b : a);
+        return far(best) <= near ? best.n : null;
+    };
+    const light = n => {
+        if (n === lit) return;
+        lit = n;
+        canvas.style.cursor = n === null ? '' : 'pointer';
+        redraw();
+    };
+    canvas.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY]; });
+    canvas.addEventListener('pointermove', e => { if (!e.buttons) light(under(e, 8)); });
+    canvas.addEventListener('pointerleave', () => light(null));
+    canvas.addEventListener('click', e => {
+        if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5) return; // it moved the plane
+        const n = under(e, e.pointerType === 'mouse' ? 8 : 18);
+        if (n === null) return;
+        chosen = n;
+        redraw();
+    });
+}
 
 /* ---- How large each coefficient is ---- */
 
@@ -151,7 +206,7 @@ const bars = sheet($('sizes-canvas'), (ctx, w, h) => {
     ctx.fillRect(x(n) - wide / 2, 0, Math.max(wide, 2), foot);
     for (const term of all) {
         if (Math.abs(term.n) > most) continue;
-        const high = Math.min(1, term.r / highest) * (foot - 16), colour = term.n > 0 ? C.accent : term.n ? C.second : C.muted;
+        const high = Math.min(1, term.r / highest) * (foot - 16), colour = colourOf(term.n);
         ctx.fillStyle = Math.abs(term.n) <= state.terms ? colour : fade(colour, 0.25);
         ctx.fillRect(x(term.n) - wide * 0.35, foot - Math.max(1, high), Math.max(1, wide * 0.7), Math.max(1, high));
         if (term.n % Math.max(1, every) === 0) {
@@ -162,7 +217,7 @@ const bars = sheet($('sizes-canvas'), (ctx, w, h) => {
     ctx.textAlign = 'left';
     trail(ctx, [[0, foot + 0.5], [w, foot + 0.5]], C.thumb, 1);
     const { r } = all.find(term => term.n === n);
-    $('sizes-info').textContent = (bars.canvas.closest('.full') ? minus(`n = ${n}, `) : '') + `|c| = ${r.toFixed(3)}`;
+    $('sizes-info').textContent = (bars.canvas.closest('.large') ? minus(`n = ${n}, `) : '') + `|c| = ${r.toFixed(3)}`;
 });
 const barAt = e => limit(Math.floor((bars.at(e)[0] - 8) / (bars.w - 16) * (2 * reach() + 1)) - reach(), -reach(), reach());
 bars.canvas.addEventListener('pointerdown', e => {
@@ -176,7 +231,7 @@ bars.canvas.addEventListener('pointermove', e => {
     else lit = barAt(e);
     redraw();
 });
-// One n at a time, for the full screen
+// One n at a time, for the large plots
 for (const [id, by] of [['less-btn', -1], ['more-btn', 1]]) {
     $(id).addEventListener('click', () => {
         chosen = limit(chosen + by, -reach(), reach());

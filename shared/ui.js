@@ -112,6 +112,7 @@ document.body.insertAdjacentHTML('afterbegin', `
         <symbol id="i-panel" class="line" viewBox="0 0 24 24"><path d="M3 4H21V20H3Z"/><path class="pane" d="M3 4H9.5V20H3Z"/></symbol>
         <symbol id="i-down" class="line" viewBox="0 0 24 24"><polyline points="5 9 12 16 19 9"/></symbol>
         <symbol id="i-close" class="line" viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19"/></symbol>
+        <symbol id="i-points" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="17" r="2.2"/><circle cx="10" cy="7" r="2.2"/><circle cx="14" cy="14" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="19" cy="19" r="2.2"/></symbol>
         <symbol id="i-plus" class="line" viewBox="0 0 24 24"><path d="M12 4V20M4 12H20"/></symbol>
         <symbol id="i-play" class="line" viewBox="0 0 24 24"><path d="M7 4L19 12L7 20Z"/></symbol>
         <symbol id="i-stop" class="line" viewBox="0 0 24 24"><path d="M6 6H18V18H6Z"/></symbol>
