@@ -116,8 +116,6 @@ document.body.insertAdjacentHTML('afterbegin', `
         <symbol id="i-play" class="line" viewBox="0 0 24 24"><path d="M7 4L19 12L7 20Z"/></symbol>
         <symbol id="i-stop" class="line" viewBox="0 0 24 24"><path d="M6 6H18V18H6Z"/></symbol>
         <symbol id="i-center" class="line" viewBox="0 0 24 24"><path d="M12 2V7M12 17V22M2 12H7M17 12H22"/><path d="M9 9H15V15H9Z"/></symbol>
-        <symbol id="i-full" class="line" viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></symbol>
-        <symbol id="i-unfull" class="line" viewBox="0 0 24 24"><path d="M9 4V9H4M20 9H15V4M15 20V15H20M4 15H9V20"/></symbol>
         <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></symbol>
         <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><circle cx="12" cy="12" r="4"></circle> <line x1="12" y1="2" x2="12" y2="5"></line> <line x1="12" y1="19" x2="12" y2="22"></line> <line x1="2" y1="12" x2="5" y2="12"></line> <line x1="19" y1="12" x2="22" y2="12"></line> <line x1="4.9" y1="4.9" x2="7.1" y2="7.1"></line> <line x1="16.9" y1="16.9" x2="19.1" y2="19.1"></line> <line x1="4.9" y1="19.1" x2="7.1" y2="16.9"></line> <line x1="16.9" y1="7.1" x2="19.1" y2="4.9"></line></symbol>
         ${Object.entries(ICONS).map(([name, shape]) => `<symbol id="i-${name}" class="line" viewBox="0 0 24 24">${shape}</symbol>`).join('')}

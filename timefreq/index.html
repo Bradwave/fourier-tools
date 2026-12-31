@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 
-<body data-full>
+<body data-large>
     <script src="../shared/ui.js" data-tool="timefreq"></script>
 
     <div class="app-container">
@@ -162,7 +162,7 @@
 
         <!-- Plots -->
         <main class="plots-wrapper">
-            <section class="box plot-container" id="signal-plot-container">
+            <section class="box plot-container" data-large="display-start-input" id="signal-plot-container" data-large="display-start-input">
                 <div class="box-head">
                     <h2>Signal</h2><span class="kind">time</span>
                     <span class="readout" id="time-info"></span>
@@ -171,7 +171,7 @@
                 <div class="plot-body"><canvas id="signal-canvas"></canvas></div>
             </section>
 
-            <section class="box plot-container" id="mag-plot-container">
+            <section class="box plot-container" data-large="freq-start-input" id="mag-plot-container" data-large="freq-start-input">
                 <div class="box-head">
                     <h2>Magnitude</h2><span class="kind">|F(ω)|</span>
                     <span class="legend" id="legend" hidden><span class="re">Re</span><span class="im">Im</span></span>
@@ -180,7 +180,7 @@
                 <div class="plot-body"><canvas id="abs-transform-canvas"></canvas></div>
             </section>
 
-            <section class="box plot-container" id="spectrogram-container">
+            <section class="box plot-container" data-large="display-start-input freq-start-input" id="spectrogram-container">
                 <div class="box-head">
                     <h2>Spectrogram</h2><span class="kind">time and frequency</span>
                 </div>

@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 
-<body data-full>
+<body data-large>
     <script src="../shared/ui.js" data-tool="fourier3d"></script>
 
     <div class="app-container">
@@ -126,7 +126,7 @@
 
         <!-- Plots -->
         <main class="plots-wrapper">
-            <section class="box plot-container" id="signal-plot-container">
+            <section class="box plot-container" data-large="display-start-input" id="signal-plot-container" data-large="display-start-input">
                 <div class="box-head">
                     <h2>Signal</h2><span class="kind">time</span>
                     <span class="readout" id="time-info"></span>
@@ -136,14 +136,14 @@
             </section>
 
             <div class="split-plot-row">
-                <section class="box plot-container" id="transform-3d-container">
+                <section class="box plot-container" data-large="display-start-input freq-start-input" id="transform-3d-container">
                     <div class="box-head">
                         <h2>Transform</h2><span class="kind">3D<span id="hint-3d"> · drag to rotate</span></span>
                         <button type="button" class="icon-btn" onclick="resetView('3d')" title="Reset 3D view" aria-label="Reset 3D view"><svg class="ic"><use href="#i-center"></use></svg></button>
                     </div>
                     <div class="plot-body"><canvas id="transform-3d-canvas" class="cursor-grab"></canvas></div>
                 </section>
-                <section class="box plot-container" id="ri-plot-container">
+                <section class="box plot-container" data-large="display-start-input" id="ri-plot-container" data-large="display-start-input">
                     <div class="box-head">
                         <h2>Winding</h2><span class="kind">complex plane<span id="hint-ri"> · drag to pan</span></span>
                         <button type="button" class="icon-btn" onclick="resetView('ri')" title="Reset winding view" aria-label="Reset winding view"><svg class="ic"><use href="#i-center"></use></svg></button>
@@ -152,7 +152,7 @@
                 </section>
             </div>
 
-            <section class="box plot-container" id="mag-plot-container">
+            <section class="box plot-container" data-large="freq-start-input" id="mag-plot-container" data-large="freq-start-input">
                 <div class="box-head">
                     <h2>Magnitude</h2><span class="kind">|F(ω)|</span>
                     <span class="legend" id="legend" hidden><span class="re">Re</span><span class="im">Im</span></span>

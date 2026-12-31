@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 
-<body data-full>
+<body data-large>
     <script src="../shared/ui.js" data-tool="drawxy"></script>
 
     <div class="app-container">
@@ -199,7 +199,7 @@
 
         <!-- Drawing -->
         <main class="plots-wrapper">
-            <section class="box plot-container">
+            <section class="box plot-container" data-large="mode-draw mode-select mode-erase undo-btn redo-btn brush-size-slider">
                 <div class="box-head">
                     <h2>Canvas</h2><span class="kind">scroll to zoom · ctrl + drag to move</span>
                     <button type="button" class="icon-btn" id="reset-view-btn" title="Reset view" aria-label="Reset view"><svg class="ic"><use href="#i-center"></use></svg></button>
