@@ -1860,6 +1860,7 @@ document.getElementById('ref-image-input').onchange = (e) => {
                     });
                     renderRefUI();
                     redraw();
+                    requestAnimationFrame(() => inDots(canvas));
                 };
                 img.src = evt.target.result;
             };
