@@ -88,12 +88,14 @@ document.getElementById('create-btn').onclick = initCanvas;
 document.getElementById('clear-btn').onclick = clearAll;
 deleteBtn.onclick = deleteSelected;
 
+let centred = ''; // the view as centerCanvas left it: until it is moved, it follows the size of the room
+const viewNow = () => [viewState.scale, viewState.x, viewState.y].join();
+
 function centerCanvas() {
     if (!wrapper || !canvas) return;
     const rect = wrapper.getBoundingClientRect();
-    // Default center logic: 
-    // We want paper centered with some margin (scale 0.8 is good default)
-    const startScale = 0.8;
+    // The paper in the middle, all of it visible: smaller where the room is small
+    const startScale = Math.min(0.8, (rect.width - 16) / state.width, (rect.height - 16) / state.height);
     viewState.scale = startScale;
     viewState.x = (rect.width - state.width * startScale) / 2;
     viewState.y = (rect.height - state.height * startScale) / 2;
@@ -101,6 +103,7 @@ function centerCanvas() {
     // Round to avoid blurry edges if not using hiDPI (but we are)
     viewState.x = Math.round(viewState.x);
     viewState.y = Math.round(viewState.y);
+    centred = viewNow();
     updateViewTransform();
     saveState();
 }
@@ -521,8 +524,18 @@ function initCanvas() {
     // But we just loaded state.
     // Let's keep curves.
 
+    // What was in the middle stays in the middle
+    let was = rect;
     window.onresize = () => {
         const r = wrapper.getBoundingClientRect();
+        if (!r.width) return;
+        if (viewNow() === centred) centerCanvas();
+        else {
+            viewState.x += (r.width - was.width) / 2;
+            viewState.y += (r.height - was.height) / 2;
+            updateViewTransform();
+        }
+        was = r;
         canvas.width = r.width * state.scaleFactor;
         canvas.height = r.height * state.scaleFactor;
         redraw();

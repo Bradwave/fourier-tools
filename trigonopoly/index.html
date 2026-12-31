@@ -8,11 +8,13 @@
     <title>TrigonoPoly</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="../shared/style.css">
+    <link rel="stylesheet" href="../shared/view.css">
+    <script src="../shared/view.js"></script>
     <link rel="stylesheet" href="../shared/dropdown.css">
     <link rel="stylesheet" href="../shared/plane.css">
 </head>
 
-<body>
+<body data-full>
     <script src="../shared/ui.js" data-tool="trigonopoly"></script>
 
     <div class="app-container">
@@ -66,7 +68,7 @@
 
         <!-- Plots -->
         <main class="plots-wrapper">
-            <section class="box plot-container tall">
+            <section class="box plot-container tall" data-full="back-btn play-btn next-btn speed-slider">
                 <div class="box-head">
                     <h2>Plane</h2><span class="kind">complex plane · drag an arm</span>
                     <button type="button" class="icon-btn" id="back-btn" title="One step back" aria-label="One step back"><svg class="ic"><use href="#i-back"></use></svg></button>

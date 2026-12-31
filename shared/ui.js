@@ -231,14 +231,39 @@ function curveFromAddress(text) {
         }, 250);
     };
     if (label.showPopover) {
+        // With a finger a label only comes up when it is asked for, by keeping the button pressed: a tap shows nothing
+        let touched = false, asking = 0, x = 0, y = 0, shown = false;
         document.addEventListener('pointerover', e => {
+            if (e.pointerType === 'touch') return;
             const target = e.target.closest?.('[title]') || (of?.contains(e.target) ? of : null);
-            if (target === of) return;
-            show(target);
-            if (e.pointerType === 'touch') setTimeout(hide, 1500);
+            if (target !== of) show(target);
         });
-        document.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') hide(); });
-        document.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) show(e.target.closest('[title]')); });
+        document.addEventListener('pointerdown', e => {
+            hide();
+            clearTimeout(asking);
+            shown = false;
+            touched = e.pointerType === 'touch';
+            const target = e.target.closest?.('[title]:not([data-key], a)');
+            if (!touched || !target) return;
+            [x, y] = [e.clientX, e.clientY];
+            asking = setTimeout(() => { shown = true; show(target); }, 300);
+        });
+        document.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 8) clearTimeout(asking); });
+        for (const type of ['pointerup', 'pointercancel']) {
+            document.addEventListener(type, () => {
+                clearTimeout(asking);
+                if (shown) setTimeout(hide, 1200);
+            });
+        }
+        // It was a question, not a press
+        document.addEventListener('click', e => {
+            if (!shown || !e.isTrusted) return;
+            shown = false;
+            e.preventDefault();
+            e.stopPropagation();
+        }, true);
+        document.addEventListener('keydown', () => { touched = false; });
+        document.addEventListener('focusin', e => { if (!touched && e.target.matches(':focus-visible')) show(e.target.closest('[title]')); });
         document.addEventListener('focusout', hide);
         document.addEventListener('scroll', hide, true);
     }
