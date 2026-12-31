@@ -15,5 +15,7 @@ The other three are new versions of older projects, which are still where they w
 
 The look they have in common (colours, fonts, icons, light and dark theme) is in [`shared/`](shared/). Phones, fingers, large plots, full screen and loading are in `view.js` and `view.css`, the same files as in stuff, motus and drawingfourier.
 
+In Time-Frequency and in FT Filter the signal can also be a sound, five seconds from the microphone or from a file (`shared/mic.js`). It stays in the page.
+
 Live index: [bradwave.github.io/fourier-tools](https://bradwave.github.io/fourier-tools/).
 A newer unified version of the signal tools lives in [Signal Lab](https://labs.matephis.com/signal-lab/) (`Bradwave/labs`).

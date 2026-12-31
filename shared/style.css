@@ -1233,3 +1233,8 @@ input[type="number"]:focus-visible {
         overflow: hidden;
     }
 }
+
+/* With a sound from the microphone, what is only for the waves goes away */
+.with-sound [data-waves] {
+    display: none;
+}

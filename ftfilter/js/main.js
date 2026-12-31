@@ -83,6 +83,38 @@ let isPlaying = null;
 let lastFilteredFFT = null;
 let audioStartTime = 0; // New variable for sync
 
+// Five seconds from the microphone, in place of the waves. The filter of the waves is kept for when they come back
+let waveFilter = null;
+const sound = soundInput({
+    button: document.getElementById('mic-btn'),
+    back: document.getElementById('mic-back'),
+    label: document.getElementById('mic-label'),
+    changed() {
+        if (isPlaying) stopAudio();
+        if (sound.on && !waveFilter) {
+            waveFilter = [state.filterCenter, state.filterWidth];
+            [state.filterCenter, state.filterWidth] = [600, 800];
+        } else if (!sound.on && waveFilter) {
+            [state.filterCenter, state.filterWidth] = waveFilter;
+            waveFilter = null;
+        }
+        const most = sound.on ? SOUND.HIGHEST : 50, step = sound.on ? 10 : 0.5;
+        for (const slider of [elements.filterCenterSlider, elements.filterWidthSlider]) Object.assign(slider, { max: most, step });
+        updateFilterUI();
+    }
+});
+
+// The highest frequency there is to see
+const highest = () => sound.on ? SOUND.HIGHEST : state.sampleRate / 2;
+
+// How much of a frequency goes through
+function passes(f) {
+    const away = Math.abs(f - state.filterCenter);
+    if (state.filterType === 'square') return away <= state.filterWidth / 2 ? 1 : 0;
+    const sigma = Math.max(0.1, state.filterWidth / 4);
+    return Math.exp(-(away ** 2) / (2 * sigma ** 2));
+}
+
 function updateToggleUI() {
     for (const mode of ['ideal', 'real']) press('mode-' + mode, state.signalMode === mode);
     for (const type of ['square', 'gaussian']) press('filter-' + type, state.filterType === type);
@@ -102,6 +134,7 @@ window.setFilterType = (type) => {
 };
 
 function saveState() {
+    if (sound.on) return; // the sound is not kept, and it has a filter of its own
     const saved = {
         components: state.components,
         filterCenter: state.filterCenter,
@@ -231,7 +264,7 @@ function setupListeners() {
 
     elements.filterCenterSlider.addEventListener('input', (e) => {
         state.filterCenter = parseFloat(e.target.value);
-        elements.filterCenterDisplay.innerText = state.filterCenter.toFixed(1) + " Hz";
+        updateFilterUI();
         saveState();
     });
 
@@ -249,6 +282,7 @@ function setupListeners() {
     }
 
     elements.resetBtn.addEventListener('click', () => {
+        document.getElementById('mic-back').onclick();
         store.removeItem(STORAGE_KEY);
         // Reset Logic
         state.components = [
@@ -280,7 +314,7 @@ function setupListeners() {
         const x = e.clientX - rect.left;
         const width = rect.width;
 
-        const maxFreq = state.sampleRate / 2;
+        const maxFreq = highest();
         const clickedFreq = (x / width) * maxFreq;
 
         const halfWidth = state.filterWidth / 2;
@@ -301,7 +335,7 @@ function setupListeners() {
         const x = e.clientX - rect.left;
         const width = rect.width;
 
-        const maxFreq = state.sampleRate / 2;
+        const maxFreq = highest();
         let newFreq = (x / width) * maxFreq;
 
         newFreq = Math.max(0, Math.min(newFreq, maxFreq));
@@ -319,26 +353,12 @@ function setupListeners() {
 }
 
 function updateFilterUI() {
+    const digits = sound.on ? 0 : 1;
     elements.filterCenterSlider.value = state.filterCenter;
-    elements.filterCenterDisplay.innerText = state.filterCenter.toFixed(1) + " Hz";
-    document.getElementById('filter-width-display').innerText = state.filterWidth.toFixed(1) + " Hz";
+    elements.filterWidthSlider.value = state.filterWidth;
+    elements.filterCenterDisplay.innerText = state.filterCenter.toFixed(digits) + " Hz";
+    document.getElementById('filter-width-display').innerText = state.filterWidth.toFixed(digits) + " Hz";
 }
-
-// Logic Helpers
-// DELETED DUPLICATE setEnvelopeType and updateEnvParam
-// They are correctly defined above around lines 603 and 616.
-
-// Removed duplicate updateComponent
-// window.updateComponent is handled above around line 555 now.
-// Wait, I should probably keep one and remove the other.
-// Lines 555-585 looked like a "Logic Helpers" section.
-// Lines 951-970 looked like main logic.
-// I will keep the one at 555 and DELETE this one at 951 since I improved 555 in the previous chunk?
-// Actually, looking at 555 in previous turn, it had `key` and `value` args.
-// Line 951 has `prop` and `value`.
-// The calls in HTML are `updateComponent('${comp.id}', 'freqStart', this.value)`.
-// Both serve the same purpose.
-// I'll delete this one to respect the one I just edited at 555-ish.
 
 // FFT Implementation (Simple Radix-2 DIT)
 function fft(data) {
@@ -411,6 +431,8 @@ function animate() {
         ctx.scale(dpr, dpr);
     });
 
+    if (sound.on) return drawFromSound();
+
     // 1. Generate Signal
     const N = 2048;
     const signalData = [];
@@ -442,21 +464,7 @@ function animate() {
         const displayMag = state.signalMode === 'real' ? mag * 2.5 : mag;
         freqs.push({ f: absF, mag: displayMag });
 
-        let response = 0;
-
-        if (state.filterType === 'square') {
-            if (absF >= (state.filterCenter - state.filterWidth / 2) &&
-                absF <= (state.filterCenter + state.filterWidth / 2)) {
-                response = 1;
-            }
-        } else {
-            // Gaussian: Sigma = Width / 4
-            const sigma = Math.max(0.1, state.filterWidth / 4);
-            const num = Math.pow(absF - state.filterCenter, 2);
-            const den = 2 * Math.pow(sigma, 2);
-            response = Math.exp(-num / den);
-        }
-
+        const response = passes(absF);
         filteredFFT.push({
             re: fftData[k].re * response,
             im: fftData[k].im * response
@@ -498,6 +506,67 @@ function animate() {
     drawSignalNew(elements.ctx.recon, reconPlotData, true, pbTimeRecon);
 }
 
+// The same three plots for a sound. The transforms are taken again only when the sound or the filter changed; while it is
+// still arriving, as often as there is time for
+const heard = { key: '', nextTime: 0, spectrum: null, filtered: null };
+
+function filterSound() {
+    const N = 2 ** Math.ceil(Math.log2(sound.data.length));
+    const re = new Float64Array(N), im = new Float64Array(N), each = sound.rate / N;
+    re.set(sound.data);
+    transform(re, im);
+    heard.spectrum = re.slice(0, N / 2).map((value, k) => Math.hypot(value, im[k]));
+    for (let k = 0; k < N; k++) {
+        const through = passes(Math.min(k, N - k) * each);
+        re[k] *= through;
+        im[k] *= through;
+    }
+    transform(im, re);
+    heard.filtered = Float32Array.from(re.subarray(0, sound.length), value => value / N);
+}
+
+function drawFromSound() {
+    const now = performance.now();
+    const key = [sound.length, state.filterType, state.filterCenter, state.filterWidth].join();
+    if (key !== heard.key && now > heard.nextTime) {
+        filterSound();
+        heard.key = key;
+        heard.nextTime = performance.now() + 2 * (performance.now() - now);
+    }
+
+    const size = ctx => [ctx.canvas.width, ctx.canvas.height].map(length => length / (window.devicePixelRatio || 1));
+    const time = [state.zoomStart, state.zoomEnd];
+    for (const [ctx, samples, colour, type] of [
+        [elements.ctx.signal, sound.data.subarray(0, sound.length), C.ink, 'original'],
+        [elements.ctx.recon, heard.filtered, C.accent, 'reconstructed']
+    ]) {
+        const [w, h] = size(ctx);
+        ctx.clearRect(0, 0, w, h);
+        if (state.showAxis) drawAxis(ctx, w, h, time, null, ' s');
+        drawSound(ctx, samples, time, w, h, colour);
+        if (isPlaying !== type) continue;
+        const x = (audioCtx.currentTime - audioStartTime - time[0]) / (time[1] - time[0]) * w;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.strokeStyle = C.ink;
+        ctx.stroke();
+    }
+
+    const ctx = elements.ctx.freq, [w, h] = size(ctx), base = state.showAxis ? h - 22 : h;
+    ctx.clearRect(0, 0, w, h);
+    if (state.showAxis) drawAxis(ctx, w, h, [0, highest()], null, ' Hz');
+    drawFilter(ctx, w, base);
+    // In each column of the screen, the strongest of its frequencies
+    const each = heard.spectrum.length * 2 / sound.rate * highest() / w;
+    const columns = Array.from({ length: Math.floor(w) }, (_, x) => heard.spectrum.subarray(Math.floor(x * each), Math.ceil((x + 1) * each)).reduce((most, value) => Math.max(most, value), 0));
+    const top = Math.max(...columns, 1e-6);
+    columns.forEach((value, x) => {
+        ctx.fillStyle = passes(x / w * highest()) > 0.1 ? C.accent : C.muted;
+        ctx.fillRect(x, base - value / top * base * 0.9, 1, value / top * base * 0.9);
+    });
+}
+
 function smoothData(data, factor) {
     if (!data || data.length === 0) return;
     let smoothedVal = data[0].val;
@@ -505,6 +574,18 @@ function smoothData(data, factor) {
         smoothedVal = smoothedVal * factor + data[i].val * (1 - factor);
         data[i].val = smoothedVal;
     }
+}
+
+function drawFilter(ctx, w, base) {
+    ctx.beginPath();
+    ctx.moveTo(0, base);
+    for (let x = 0; x <= w; x++) ctx.lineTo(x, base - passes(x / w * highest()) * base);
+    ctx.lineTo(w, base);
+    ctx.fillStyle = fade(C.accent, 0.12);
+    ctx.fill();
+    ctx.strokeStyle = C.accent;
+    ctx.lineWidth = 1;
+    ctx.stroke();
 }
 
 function drawSpectrum(ctx, data, N) {
@@ -515,7 +596,7 @@ function drawSpectrum(ctx, data, N) {
     ctx.clearRect(0, 0, w, h);
 
     // We only plot 0 to Fs/2
-    const maxFreq = state.sampleRate / 2;
+    const maxFreq = highest();
     // Actually our 'data' array has N entries, with freqs from 0 to Fs centered?
     // We populated 'freqs' with abs(f). It has N entries, with many duplicates (pos/neg).
     // Let's just plot the first N/2 + 1 indices which correspond to 0...Fs/2
@@ -526,41 +607,7 @@ function drawSpectrum(ctx, data, N) {
     const base = state.showAxis ? h - 22 : h; // room for the labels under the bars
     if (state.showAxis) drawAxis(ctx, w, h, [0, maxFreq], null, ' Hz');
 
-    // Draw Window/Filter shape
-    ctx.beginPath();
-    ctx.strokeStyle = C.accent;
-    ctx.lineWidth = 1;
-
-    if (state.filterType === 'square') {
-        const centerX = (state.filterCenter / maxFreq) * w;
-        const widthX = (state.filterWidth / maxFreq) * w;
-        ctx.fillStyle = fade(C.accent, 0.12);
-        ctx.fillRect(centerX - widthX / 2, 0, widthX, base);
-        // Align stroke
-        ctx.translate(0.5, 0.5);
-        ctx.strokeRect(centerX - widthX / 2, 0, widthX, base);
-        ctx.translate(-0.5, -0.5);
-    } else {
-        // Draw Gaussian Curve
-        ctx.translate(0.5, 0.5);
-        ctx.fillStyle = fade(C.accent, 0.12);
-        ctx.moveTo(0, base);
-
-        for (let x = 0; x <= w; x += 2) {
-            const f = (x / w) * maxFreq;
-            const sigma = Math.max(0.1, state.filterWidth / 4);
-            const num = Math.pow(f - state.filterCenter, 2);
-            const den = 2 * Math.pow(sigma, 2);
-            const resp = Math.exp(-num / den);
-            const y = base - (resp * base);
-            ctx.lineTo(x, y);
-        }
-        ctx.lineTo(w, base);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.translate(-0.5, -0.5);
-    }
+    drawFilter(ctx, w, base);
 
     // Draw Magnitude Bars
     ctx.beginPath();
@@ -575,23 +622,10 @@ function drawSpectrum(ctx, data, N) {
         const amp = d.mag / normalization;
         const barH = (amp / maxVisibleAmp) * base;
 
-        let inWindow = false;
-        if (state.filterType === 'square') {
-            inWindow = d.f >= (state.filterCenter - state.filterWidth / 2) &&
-                d.f <= (state.filterCenter + state.filterWidth / 2);
-        } else {
-            // Visual threshold for Gaussian
-            const sigma = Math.max(0.1, state.filterWidth / 4);
-            const resp = Math.exp(-Math.pow(d.f - state.filterCenter, 2) / (2 * sigma * sigma));
-            inWindow = resp > 0.1;
-        }
-
-        ctx.fillStyle = inWindow ? C.accent : C.muted;
+        ctx.fillStyle = passes(d.f) > 0.1 ? C.accent : C.muted;
         ctx.fillRect(x, base - barH, Math.max(1, barWidth - 0.5), barH);
     }
     waves.markLit(ctx, f => f / maxFreq * w, base);
-
-    ctx.translate(-0.5, -0.5);
 }
 
 // Start
@@ -625,7 +659,9 @@ window.toggleAudio = (type) => {
     isPlaying = type;
     updatePlayButtons();
 
-    const buffer = generateAudioBuffer(type);
+    const buffer = sound.on
+        ? soundBuffer(audioCtx, type === 'original' ? sound.data.slice(0, sound.length) : heard.filtered, state.masterVolume)
+        : generateAudioBuffer(type);
 
     currentSource = audioCtx.createBufferSource();
     currentSource.buffer = buffer;
@@ -697,19 +733,7 @@ function generateAudioBuffer(type) {
                 // So we need to reverse scale to check filter response.
                 const visualFreq = h.freq / K;
 
-                let response = 0;
-                if (state.filterType === 'square') {
-                    if (visualFreq >= (state.filterCenter - state.filterWidth / 2) &&
-                        visualFreq <= (state.filterCenter + state.filterWidth / 2)) {
-                        response = 1;
-                    }
-                } else {
-                    // Gaussian
-                    const sigma = Math.max(0.1, state.filterWidth / 4);
-                    const num = Math.pow(visualFreq - state.filterCenter, 2);
-                    const den = 2 * Math.pow(sigma, 2);
-                    response = Math.exp(-num / den);
-                }
+                const response = passes(visualFreq);
 
                 // If response is significant, add to list
                 if (response > 0.001) {
@@ -795,6 +819,11 @@ window.triggerImport = () => {
 window.importComponents = (input) => {
     const file = input.files[0];
     if (!file) return;
+    if (file.type.startsWith('audio/')) {
+        sound.open(file);
+        input.value = '';
+        return;
+    }
 
     if (state.components.length > 0) {
         if (!confirm("This will replace all current signal components. Are you sure?")) {

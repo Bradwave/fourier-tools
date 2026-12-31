@@ -66,6 +66,7 @@ const ICONS = {
     width: '<path d="M3 5V19M21 5V19M7 12H17M9.5 9.500L7 12L9.5 14.500M14.5 9.500L17 12L14.5 14.5"/>',
     middle: '<path d="M12 3V21M2 12H8M22 12H16M5.5 9.500L8 12L5.5 14.500M18.5 9.500L16 12L18.5 14.5"/>',
     fine: '<path d="M4 4H9V9H4ZM15 4H20V9H15ZM4 15H9V20H4ZM15 15H20V20H15Z"/>',
+    mic: '<path d="M9 3H15V13H9ZM5 11V17H19V11M12 17V21M8 21H16"/>',
     volume: '<path d="M3 9H7L12 4.500V19.500L7 15H3ZM16 8.500A5 5 0 0 1 16 15.500M18.5 5.500A9 9 0 0 1 18.5 18.5"/>',
     speed: '<path d="M3 17A9 9 0 1 1 21 17M12 16L16.5 9"/>',
     smooth: '<path d="M2 17C7 17 8 6 12 6S17 17 22 17"/>',
@@ -351,7 +352,7 @@ function drawAxis(ctx, w, h, xRange, yRange, suffixX, suffixY, filled = false) {
         ctx.stroke();
 
         const val = xRange[0] + t * (xRange[1] - xRange[0]);
-        const text = val.toFixed(1) + (suffixX || '');
+        const text = val.toFixed(xRange[1] > 200 ? 0 : 1) + (suffixX || '');
         const tw = ctx.measureText(text).width;
         label(text, Math.min(w - tw - 2, Math.max(2, x - tw / 2)), h - 6);
     }
@@ -360,7 +361,7 @@ function drawAxis(ctx, w, h, xRange, yRange, suffixX, suffixY, filled = false) {
 
     // Y-Axis
     const span = yRange[1] - yRange[0];
-    const step = span > 60 ? 20 : span > 24 ? 10 : span > 12 ? 5 : span > 6 ? 2 : span > 3 ? 1 : 0.5;
+    const step = span > 2000 ? 1000 : span > 800 ? 500 : span > 300 ? 100 : span > 120 ? 50 : span > 60 ? 20 : span > 24 ? 10 : span > 12 ? 5 : span > 6 ? 2 : span > 3 ? 1 : 0.5;
     for (let v = Math.ceil(yRange[0] / step) * step; v <= yRange[1]; v += step) {
         const y = h - ((v - yRange[0]) / span) * h;
         if (y < 14 || y > h - 18) continue;

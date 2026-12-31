@@ -158,6 +158,38 @@ let currentSource = null;
 
 const STORAGE_KEY = 'timefreq_state_v1';
 
+const WIDEST = { waves: 2, sound: 0.5 }; // seconds, for the window of the transform
+
+// Five seconds from the microphone, in place of the waves. The view of the waves is kept for when they come back
+let waveView = null;
+const sound = soundInput({
+    button: document.getElementById('mic-btn'),
+    back: document.getElementById('mic-back'),
+    label: document.getElementById('mic-label'),
+    changed() {
+        if (isPlaying) stopAudio();
+        if (sound.on && !waveView) {
+            waveView = [state.viewAbs, state.selectedFrequency, state.windowWidth];
+            state.viewAbs = { startFreq: 0, endFreq: 2000, isPanning: false };
+            state.selectedFrequency = 440;
+            state.windowWidth = Math.min(state.windowWidth, WIDEST.sound);
+        } else if (!sound.on && waveView) {
+            [state.viewAbs, state.selectedFrequency, state.windowWidth] = waveView;
+            waveView = null;
+        }
+        soundColumns = null;
+        updateFreqSliderUI();
+        updateTransformUI();
+        showSelected();
+    }
+});
+
+// The highest frequency there is to see
+function highest() {
+    if (sound.on) return SOUND.HIGHEST;
+    return Math.max(20, Math.ceil(Math.max(...state.components.map(c => c.isChirp ? Math.max(c.freqStart, c.freqEnd) : c.freq)) * 1.5));
+}
+
 const waves = wavesPanel({
     root: elements.componentsContainer,
     get: () => state.components,
@@ -242,6 +274,7 @@ window.toggleSidebar = () => {
 };
 
 function saveState() {
+    if (sound.on) return; // the sound is not kept, and it has a view of its own
     const saved = {
         components: state.components,
         signalMode: state.signalMode,
@@ -656,6 +689,8 @@ function animate() {
         ctx.clearRect(0, 0, rect.width + 1, rect.height + 1);
     });
 
+    if (sound.on) return drawFromSound();
+
     const N_Base = 2048;
     let safeSampling = Math.min(Math.max(1, state.fftSampling), 4);
     const multiplier = Math.pow(2, Math.floor(safeSampling) - 1);
@@ -692,16 +727,7 @@ function animate() {
     // Compute Spectrogram based on Transform Type
     const stftData = computeSpectrogram(displaySignal, state.sampleRate, 5.0);
 
-    // Auto-scale frequency logic
-    let tempMaxComp = 0;
-    state.components.forEach(c => {
-        let f = c.freq;
-        if(c.isChirp) f = Math.max(c.freqStart, c.freqEnd);
-        if(f > tempMaxComp) tempMaxComp = f;
-    });
-    
-    // Base max is 20. If component goes higher, use comp * 1.25
-    const strictMaxFreq = Math.max(20, Math.ceil(tempMaxComp * 1.25));
+    const strictMaxFreq = highest();
 
     // Check if slider needs update based on component changes
     const sliderStart = document.getElementById('freq-start-input');
@@ -720,6 +746,89 @@ function animate() {
     drawSignalPlot(elements.ctx.signal, displaySignal, elements.canvases.signal);
     drawAbsTransform(elements.ctx.absTransform, fftResult, elements.canvases.absTransform, maxDisplayFreq, N_FFT);
     drawSpectrogram(elements.ctx.spectrogram, stftData, elements.canvases.spectrogram, maxDisplayFreq);
+}
+
+// The same three plots for a sound. The transform is taken again only when something changed; while it is still arriving,
+// as often as there is time for
+let soundColumns = null, soundKey = '', nextTime = 0;
+
+function drawFromSound() {
+    const key = [sound.length, state.transformType, state.windowType, state.windowType2, state.windowWidth, state.windowWidth2, state.chirpRate, state.stftTimeRes, state.stftFreqRes].join();
+    const now = performance.now();
+    if (!soundColumns || (key !== soundKey && now > nextTime)) {
+        const samples = Array.from(sound.data, val => ({ val }));
+        soundColumns = computeSpectrogram(samples, sound.rate, SOUND.SECONDS);
+        soundColumns.top = soundColumns.reduce((top, column) => column.reduce((most, value) => Math.max(most, value), top), 1e-6);
+        soundKey = key;
+        nextTime = performance.now() + 3 * (performance.now() - now);
+    }
+    if (sound.recording) {
+        state.selectedTime = Math.max(0, sound.length / sound.rate - state.windowWidth / 4);
+        showSelected();
+    }
+
+    const size = canvas => [canvas.width, canvas.height].map(length => length / (window.devicePixelRatio || 1));
+    const to = Math.min(state.viewAbs.endFreq || Infinity, highest());
+
+    const [w, h] = size(elements.canvases.signal), { signal: ctx } = elements.ctx;
+    const x = t => (t - state.zoomStart) / (state.zoomEnd - state.zoomStart) * w;
+    if (state.showAxis) drawAxis(ctx, w, h, [state.zoomStart, state.zoomEnd], null, ' s');
+    const y = drawSound(ctx, sound.data.subarray(0, sound.length), [state.zoomStart, state.zoomEnd], w, h, C.accent);
+    if (isPlaying) drawPlaying(ctx, x(audioCtx.currentTime - audioStartTime), h);
+    drawSelected(ctx, x(state.selectedTime), y(sound.data[Math.floor(state.selectedTime * sound.rate)] || 0), h, C.accent);
+
+    drawMoment(elements.ctx.absTransform, ...size(elements.canvases.absTransform), [state.viewAbs.startFreq, to]);
+    drawSpectrogram(elements.ctx.spectrogram, soundColumns, elements.canvases.spectrogram, to);
+}
+
+// The frequencies around the chosen time
+function drawMoment(ctx, w, h, [from, to]) {
+    const column = soundColumns[Math.min(soundColumns.length - 1, Math.floor(state.selectedTime / SOUND.SECONDS * soundColumns.length))];
+    const each = sound.rate / 2 / column.length, base = h - 26;
+    if (state.showAxis) drawAxis(ctx, w, h, [from, to], null, ' Hz');
+    const at = f => ({ x: (f - from) / (to - from) * w, y: base - (column[Math.round(f / each)] || 0) / soundColumns.top * base * 0.9 });
+    const points = [];
+    for (let k = Math.floor(from / each); k * each <= to && k < column.length; k++) points.push(at(k * each));
+    ctx.beginPath();
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1.5;
+    drawSpline(ctx, points, state.fftSmoothing);
+    ctx.stroke();
+    const { x, y } = at(state.selectedFrequency);
+    drawSelected(ctx, x, y, h, C.ink);
+}
+
+function drawPlaying(ctx, x, h) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.strokeStyle = C.accent;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+}
+
+// A dashed line, and a dot where it meets the curve
+function drawSelected(ctx, x, y, h, colour) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = colour;
+    ctx.fill();
+    ctx.strokeStyle = C.bg;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+}
+
+function showSelected() {
+    elements.timeInfo.innerText = `t = ${state.selectedTime.toFixed(2)} s`;
+    elements.plotInfo.innerText = `f = ${state.selectedFrequency.toFixed(sound.on ? 0 : 2)} Hz`;
 }
 
 // ----------------------------------------------------
@@ -747,7 +856,7 @@ function updateTransformUI(type) {
     if(elements.widthLabel1) elements.widthLabel1.innerText = "Window Width";
     
     const windows = ['square', 'gaussian', 'hann'];
-    const width = (label, handler, valueId, value) => `<label class="row"><span>${label}</span><input type="range" min="0.01" max="2.0" step="0.01" value="${value}" oninput="${handler}(this.value)"><span class="val" id="${valueId}">${value.toFixed(2)} s</span></label>`;
+    const width = (label, handler, valueId, value) => `<label class="row"><span>${label}</span><input type="range" min="0.01" max="${sound.on ? WIDEST.sound : WIDEST.waves}" step="0.01" value="${value}" oninput="${handler}(this.value)"><span class="val" id="${valueId}">${value.toFixed(2)} s</span></label>`;
     const preview = (id) => `<canvas class="in-column window-preview" id="${id}"></canvas>`;
     const type1 = (label) => windowRow(label, 'setWindowType', state.windowType, windows);
 
@@ -810,7 +919,7 @@ function computeSpectrogram(signalBuffer, sampleRate, duration) {
 // Refactored from previous computeSTFT
 function computeGabor(signalBuffer, sampleRate, duration, customWidth, customChirp, customType) {
     const numCols = state.stftTimeRes || 200;
-    const N_FFT = state.stftFreqRes || 256;
+    let N_FFT = state.stftFreqRes || 256;
     const stftData = [];
     
     const wWidthSeconds = customWidth !== undefined ? customWidth : state.windowWidth;
@@ -818,6 +927,7 @@ function computeGabor(signalBuffer, sampleRate, duration, customWidth, customChi
 
     let wSamples = Math.floor(wWidthSeconds * sampleRate);
     if(wSamples % 2 === 0) wSamples++; // force odd for centering
+    if (sound.on) while (N_FFT < wSamples) N_FFT *= 2; // more samples a second: the window has to fit
 
     // Precompute Window
     const winFunc = new Float32Array(wSamples);
@@ -1382,8 +1492,9 @@ function drawSpectrogram(ctx, stftData, canvas, maxFreq) {
             // y is freq bin. 0 is DC. 
             // We want y=0 at bottom. Canvas 0 is top.
             const val = col[y]; 
-            const mag = state.spectrogramLogScale ? Math.log10(val + 1) * 2 : val * 0.1;
-            const intensity = Math.min(1.0, mag);
+            // Of a sound the ear hears what is a thousand times weaker, so its colours go by decibels: 50 of them
+            const mag = sound.on ? 1 + 20 * Math.log10(val / stftData.top + 1e-9) / 50 : state.spectrogramLogScale ? Math.log10(val + 1) * 2 : val * 0.1;
+            const intensity = Math.max(0, Math.min(1, mag));
             
             const py = th - 1 - y;
             const idx = (py * tw + x) * 4;
@@ -1405,7 +1516,7 @@ function drawSpectrogram(ctx, stftData, canvas, maxFreq) {
     // So py=th-1 is freq 0 (Bottom of temp canvas).
     // py=0 is freq Max (Nyquist, Top of temp canvas).
     
-    const nyquist = state.sampleRate / 2;
+    const nyquist = (sound.on ? sound.rate : state.sampleRate) / 2;
     // Current View Freqs
     const fStart = state.viewAbs.startFreq;
     const fEnd = state.viewAbs.endFreq > 0 ? state.viewAbs.endFreq : maxFreq; 
@@ -1512,8 +1623,7 @@ window.updateDisplaySegment = (type, val) => {
 };
 
 function updateFreqSliderUI() {
-    let maxCompFreq = 0; state.components.forEach(c => { if (c.freq > maxCompFreq) maxCompFreq = c.freq; });
-    const maxLimit = Math.max(20, Math.ceil(maxCompFreq * 1.5));
+    const maxLimit = highest();
 
     const sliderStart = document.getElementById('freq-start-input');
     const sliderEnd = document.getElementById('freq-end-input');
@@ -1665,9 +1775,7 @@ function setupListeners() {
              const w = rect.width;
              const x = e.clientX - rect.left;
 
-             let maxCompFreq = 0;
-             state.components.forEach(c => { if (c.freq > maxCompFreq) maxCompFreq = c.freq; });
-             const strictMax = Math.max(20, Math.ceil(maxCompFreq * 1.5));
+             const strictMax = highest();
              // Calculate max display freq currently
              const maxDisplay = state.viewAbs.endFreq > 0 ? state.viewAbs.endFreq : strictMax;
              const startF = state.viewAbs.startFreq;
@@ -1699,7 +1807,7 @@ function setupListeners() {
                  // maxDisplay here is effectively endF from drawing
                  const f = startF + (x / w) * (maxDisplay - startF);
                  state.selectedFrequency = Math.max(startF, Math.min(f, maxDisplay));
-                 if(elements.plotInfo) elements.plotInfo.innerText = `f = ${state.selectedFrequency.toFixed(2)} Hz`;
+                 showSelected();
              }
              state.lastMouse = { x: e.clientX, y: e.clientY };
              saveState();
@@ -1729,9 +1837,7 @@ function setupListeners() {
                  const w = rect.width;
                  const x = e.clientX - rect.left;
                  
-                 let maxCompFreq = 0;
-                 state.components.forEach(c => { if (c.freq > maxCompFreq) maxCompFreq = c.freq; });
-                 const strictMax = Math.max(20, Math.ceil(maxCompFreq * 1.5));
+                 const strictMax = highest();
                  const currentEnd = state.viewAbs.endFreq > 0 ? state.viewAbs.endFreq : strictMax;
                  const currentStart = state.viewAbs.startFreq;
                  
@@ -1781,7 +1887,7 @@ function setupListeners() {
              } else {
                  const t = state.zoomStart + (x/w)*(state.zoomEnd - state.zoomStart);
                  state.selectedTime = Math.max(state.zoomStart, Math.min(t, state.zoomEnd));
-                 if(elements.timeInfo) elements.timeInfo.innerText = `t = ${state.selectedTime.toFixed(2)} s`;
+                 showSelected();
              }
              state.lastMouse = { x: e.clientX, y: e.clientY };
              saveState();
@@ -1843,7 +1949,7 @@ function setupListeners() {
              // range: state.zoomStart to state.zoomEnd
              const t = state.zoomStart + (x/w)*(state.zoomEnd - state.zoomStart);
              state.selectedTime = Math.max(state.zoomStart, Math.min(t, state.zoomEnd));
-             if(elements.timeInfo) elements.timeInfo.innerText = `t = ${state.selectedTime.toFixed(2)} s`;
+             showSelected();
 
              // Y -> Freq
              // Y=0 -> displayMax, Y=h -> 0Hz ? 
@@ -1859,13 +1965,12 @@ function setupListeners() {
              // In full range: Top(0) is MaxHz, Bottom(h) is 0Hz.
              
              // Calc current display max
-             let maxCompFreq = 0; state.components.forEach(c => { if (c.freq > maxCompFreq) maxCompFreq = c.freq; });
-             const strictMaxFreq = Math.max(20, Math.ceil(maxCompFreq * 1.5));
+             const strictMaxFreq = highest();
              
              // Y=0 -> dispEnd (Top), Y=h -> dispStart (Bottom)
              // val = dispStart + (dispEnd - dispStart) * (1 - y/h)
              
-             const nyquist = state.sampleRate / 2;
+             const nyquist = (sound.on ? sound.rate : state.sampleRate) / 2;
              const fStart = state.viewAbs.startFreq;
              const fEnd = state.viewAbs.endFreq > 0 ? state.viewAbs.endFreq : strictMaxFreq;
              
@@ -1875,7 +1980,7 @@ function setupListeners() {
              const f = dispStart + (dispEnd - dispStart) * (1 - (y/h));
              
              state.selectedFrequency = Math.max(0, Math.min(f, dispEnd));
-             if(elements.plotInfo) elements.plotInfo.innerText = `f = ${state.selectedFrequency.toFixed(2)} Hz`;
+             showSelected();
 
              saveState();
         };
@@ -1910,7 +2015,7 @@ window.toggleAudio = () => {
     }
     isPlaying = true;
     updatePlayButtons();
-    const buffer = generateAudioBuffer();
+    const buffer = sound.on ? soundBuffer(audioCtx, sound.data.slice(0, sound.length), state.masterVolume) : generateAudioBuffer();
     currentSource = audioCtx.createBufferSource();
     currentSource.buffer = buffer;
     currentSource.connect(audioCtx.destination);
@@ -1974,6 +2079,11 @@ window.triggerImport = () => {
 window.importComponents = (input) => {
     const file = input.files[0];
     if (!file) return;
+    if (file.type.startsWith('audio/')) {
+        sound.open(file);
+        input.value = '';
+        return;
+    }
     const reader = new FileReader();
     reader.onload = (e) => {
         try {
@@ -1997,8 +2107,7 @@ function redrawPreviews() {
     drawWindowPreview();
 }
 onTheme = redrawPreviews;
-elements.timeInfo.innerText = `t = ${state.selectedTime.toFixed(2)} s`;
-elements.plotInfo.innerText = `f = ${state.selectedFrequency.toFixed(2)} Hz`;
+showSelected();
 
 const legend = document.getElementById('legend');
 legend.hidden = !state.showReIm;

@@ -20,7 +20,7 @@
     <div class="app-container">
         <!-- Controls -->
         <aside class="sidebar" id="main-sidebar">
-            <section class="box">
+            <section class="box" data-waves>
                 <button type="button" class="box-head section-header-collapsible" data-target="components-wrapper">
                     <h2>Components</h2><span class="kind">click to add a wave</span><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
                 </button>
@@ -91,19 +91,19 @@
                             </div>
                             <span class="val" id="freq-segment-label"></span>
                         </div>
-                        <label class="row">
+                        <label class="row" data-waves>
                             <span class="sign" title="Amplitude. Changes the plots, not the sound"><svg class="ic"><use href="#i-amp"></use></svg></span>
                             <input type="range" aria-label="Amplitude" id="global-amp-slider" min="0" max="5" value="1" step="0.1">
                             <span class="val">×<span id="global-amp-display">1.0</span></span>
                         </label>
-                        <label class="row">
+                        <label class="row" data-waves>
                             <span class="sign" title="Resolution. Of the magnitude plot. High values may slow the page down"><svg class="ic"><use href="#i-fine"></use></svg>detail</span>
                             <input type="range" aria-label="Resolution" id="fft-sampling-slider" min="1" max="3" value="2" step="1">
                         </label>
                         <div class="toggles">
                             <label title="Grid and axes"><input type="checkbox" id="axis-toggle" aria-label="Grid and axes" checked><svg class="ic"><use href="#i-grid"></use></svg>grid</label>
                             <label title="Smooth curves"><input type="checkbox" id="fft-smoothing-toggle" aria-label="Smooth curves" checked><svg class="ic"><use href="#i-smooth"></use></svg>smooth</label>
-                            <label title="Real and imaginary parts"><input type="checkbox" id="reim-toggle" aria-label="Real and imaginary parts"><svg class="ic"><use href="#i-parts"></use></svg>Re Im</label>
+                            <label data-waves title="Real and imaginary parts"><input type="checkbox" id="reim-toggle" aria-label="Real and imaginary parts"><svg class="ic"><use href="#i-parts"></use></svg>Re Im</label>
                         </div>
                     </div>
                 </div>
@@ -115,7 +115,7 @@
                 </button>
                 <div id="audio-wrapper" class="collapsible-content expanded">
                     <div class="box-body">
-                        <label class="row">
+                        <label class="row" data-waves>
                             <span class="sign" title="Frequency. Makes the frequencies high enough to hear"><svg class="ic"><use href="#i-freq"></use></svg>pitch</span>
                             <input type="range" aria-label="Frequency" id="audio-mult-slider" min="10" max="200" value="50" step="10">
                             <span class="val">×<span id="audio-mult-display">50</span></span>
@@ -135,10 +135,10 @@
                 </button>
                 <div id="io-wrapper" class="collapsible-content expanded">
                     <div class="box-body buttons three">
-                        <button type="button" class="btn" onclick="exportComponents()" title="Export the waves to a file" aria-label="Export the waves to a file"><svg class="ic"><use href="#i-save"></use></svg>export</button>
-                        <button type="button" class="btn" onclick="triggerImport()" title="Import the waves from a file" aria-label="Import the waves from a file"><svg class="ic"><use href="#i-open"></use></svg>import</button>
+                        <button type="button" class="btn" data-waves onclick="exportComponents()" title="Export the waves to a file" aria-label="Export the waves to a file"><svg class="ic"><use href="#i-save"></use></svg>export</button>
+                        <button type="button" class="btn" onclick="triggerImport()" title="Open a file: waves, or a sound" aria-label="Open a file: waves, or a sound"><svg class="ic"><use href="#i-open"></use></svg>import</button>
                         <button type="button" class="btn" id="reset-btn" title="Reset the app" aria-label="Reset the app"><svg class="ic"><use href="#i-again"></use></svg></button>
-                        <input type="file" id="import-file" hidden accept=".json" onchange="importComponents(this)">
+                        <input type="file" id="import-file" hidden accept=".json,audio/*" onchange="importComponents(this)">
                     </div>
                 </div>
             </section>
@@ -153,6 +153,7 @@
                         <p>In the <b>spectrogram</b> time runs left to right and frequency bottom to top. The stronger the colour, the larger the magnitude.</p>
                         <p>A <b>Gaussian</b> window is smooth and leaks little between frequencies. A <b>square</b> one cuts sharply, which is good for time but causes ringing.</p>
                         <p><b>Uncertainty principle</b>: a wide window is precise in frequency and vague in time, a narrow one the other way round.</p>
+                        <p>With the <b>microphone</b> the plots show five seconds of your voice, or of any other sound. It never leaves this page.</p>
                         <p><kbd>ctrl</kbd> + scroll zooms the first two plots, <kbd>ctrl</kbd> + drag moves them</p>
                     </div>
                 </div>
@@ -164,8 +165,10 @@
         <main class="plots-wrapper">
             <section class="box plot-container" data-large="display-start-input" id="signal-plot-container" data-large="display-start-input">
                 <div class="box-head">
-                    <h2>Signal</h2><span class="kind">time</span>
+                    <h2>Signal</h2><span class="kind" id="mic-label">time</span>
                     <span class="readout" id="time-info"></span>
+                    <button type="button" class="icon-btn" id="mic-back" title="Back to the waves" aria-label="Back to the waves" hidden><svg class="ic"><use href="#i-close"></use></svg></button>
+                    <button type="button" class="icon-btn" id="mic-btn" title="Record from the microphone" aria-label="Record from the microphone" aria-pressed="false"><svg class="ic"><use href="#i-mic"></use></svg></button>
                     <button type="button" class="icon-btn" id="btn-play-signal" onclick="toggleAudio()" title="Play or stop the signal" aria-label="Play or stop the signal"><svg class="ic"><use href="#i-play"></use></svg></button>
                 </div>
                 <div class="plot-body"><canvas id="signal-canvas"></canvas></div>
@@ -192,6 +195,7 @@
 
     <script src="../shared/dropdown.js"></script>
     <script src="../shared/waves.js"></script>
+    <script src="../shared/mic.js"></script>
     <script src="js/main.js"></script>
 </body>
 
