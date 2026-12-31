@@ -1,0 +1,41 @@
+/* Only for Gabor: the rest is in ../../shared/style.css */
+
+#spectrogram-container {
+    flex: 2.4;
+}
+
+#score {
+    margin: 0.5rem 0 0.3rem;
+}
+
+#score[aria-invalid="true"] {
+    border-color: var(--second);
+}
+
+/* What a drag does: one of them */
+.tools {
+    display: flex;
+}
+
+.tools .icon-btn[aria-pressed="true"] {
+    background: var(--accent-wash);
+    color: var(--accent);
+}
+
+[data-tool="write"] #spectrogram-canvas,
+[data-tool="cut"] #spectrogram-canvas,
+[data-tool="keep"] #spectrogram-canvas {
+    cursor: crosshair;
+}
+
+@media (max-width: 768px) {
+    #place-info {
+        display: none;
+    }
+}
+
+@media (max-width: 360px) {
+    #spectrogram-container .icon-btn {
+        width: 1.7rem;
+    }
+}

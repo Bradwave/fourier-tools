@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Write some music, see its Gabor transform, cut parts out of it and hear what is left.">
+    <title>Gabor</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="../shared/style.css">
+    <link rel="stylesheet" href="../shared/view.css">
+    <script src="../shared/view.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body data-large>
+    <script src="../shared/ui.js" data-tool="gabor"></script>
+
+    <div class="app-container">
+        <!-- Controls -->
+        <aside class="sidebar" id="main-sidebar">
+            <section class="box" data-waves>
+                <button type="button" class="box-head section-header-collapsible" data-target="notes-wrapper">
+                    <h2>Notes</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="notes-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <div class="buttons four" id="examples">
+                            <button type="button" class="btn" data-example="chords">chords</button>
+                            <button type="button" class="btn" data-example="joy" title="Ode to Joy">joy</button>
+                            <button type="button" class="btn" data-example="toccata" title="Toccata by Bach">toccata</button>
+                            <button type="button" class="btn" data-example="empty" title="An empty sheet" aria-label="An empty sheet"><svg class="ic"><use href="#i-bin"></use></svg></button>
+                        </div>
+                        <textarea id="score" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Notes, as text" title="note and octave / beats : volume. _ is a rest, ; starts another voice"></textarea>
+                        <p class="hint" id="score-wrong" role="status" hidden></p>
+                        <label class="row">
+                            <span class="sign" title="Beats in a minute"><svg class="ic"><use href="#i-speed"></use></svg>tempo</span>
+                            <input type="range" id="tempo-slider" aria-label="Tempo" min="40" max="300" step="5">
+                            <span class="val" id="tempo-value"></span>
+                        </label>
+                        <label class="row">
+                            <span class="sign" title="Length of the sheet, in beats"><svg class="ic"><use href="#i-time"></use></svg>length</span>
+                            <input type="range" id="beats-slider" aria-label="Length" min="2" max="64" step="1">
+                            <span class="val" id="beats-value"></span>
+                        </label>
+                        <div class="row">
+                            <span class="sign" title="A string adds its overtones to each note"><svg class="ic"><use href="#i-shape"></use></svg>tone</span>
+                            <div class="choice">
+                                <button type="button" class="btn" data-tone="pure">pure</button>
+                                <button type="button" class="btn" data-tone="string">string</button>
+                            </div>
+                        </div>
+                        <label class="row">
+                            <span class="sign" title="How sharply a note starts and ends"><svg class="ic"><use href="#i-envelope"></use></svg>edges</span>
+                            <input type="range" id="edges-slider" aria-label="Edges of the notes" min="0" max="1" step="0.05">
+                            <span class="val" id="edges-value"></span>
+                        </label>
+                        <label class="row">
+                            <span class="sign" title="Random noise, to take away again"><svg class="ic"><use href="#i-volume"></use></svg>noise</span>
+                            <input type="range" id="noise-slider" aria-label="Noise" min="0" max="1" step="0.05">
+                            <span class="val" id="noise-value"></span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="window-wrapper">
+                    <h2>Window</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="window-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <label class="row">
+                            <span class="sign" title="Narrow: precise in time. Wide: precise in frequency"><svg class="ic"><use href="#i-width"></use></svg>width</span>
+                            <input type="range" id="width-slider" aria-label="Width of the window" min="5" max="80" step="1">
+                            <span class="val" id="width-value"></span>
+                        </label>
+                        <div class="toggles">
+                            <label title="Where two different windows agree: sharper both in time and in frequency"><input type="checkbox" data-shows="second"><svg class="ic"><use href="#i-plus"></use></svg>second window</label>
+                        </div>
+                        <label class="row" id="width2-row">
+                            <span class="sign" title="Width of the second window"><svg class="ic"><use href="#i-width"></use></svg>width</span>
+                            <input type="range" id="width2-slider" aria-label="Width of the second window" min="5" max="80" step="1">
+                            <span class="val" id="width2-value"></span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="clean-wrapper">
+                    <h2>Clean</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="clean-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <label class="row">
+                            <span class="sign" title="Takes away what is weaker than this"><svg class="ic"><use href="#i-amp"></use></svg>weakest</span>
+                            <input type="range" id="denoise-slider" aria-label="Take away the weakest" min="0" max="0.5" step="0.01">
+                            <span class="val" id="denoise-value"></span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="view-wrapper">
+                    <h2>View</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="view-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <div class="row">
+                            <span class="sign" title="Notes from the lowest to the highest"><svg class="ic"><use href="#i-freq"></use></svg>freq</span>
+                            <div class="double-slider-wrapper">
+                                <div class="double-slider-track"></div>
+                                <div class="double-slider-fill" id="pitch-fill"></div>
+                                <input type="range" class="double-slider-input" id="low-input" aria-label="Lowest note" min="33" max="107" step="1">
+                                <input type="range" class="double-slider-input" id="high-input" aria-label="Highest note" min="33" max="107" step="1">
+                            </div>
+                            <span class="val" id="pitch-value"></span>
+                        </div>
+                        <div class="toggles">
+                            <label title="Grid and names of the notes"><input type="checkbox" data-shows="grid"><svg class="ic"><use href="#i-grid"></use></svg>grid</label>
+                            <label title="The frequencies under the window"><input type="checkbox" data-shows="spectrum"><svg class="ic"><use href="#i-sort"></use></svg>spectrum</label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="sound-wrapper">
+                    <h2>Sound</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="sound-wrapper" class="collapsible-content expanded">
+                    <div class="box-body">
+                        <label class="row">
+                            <span class="sign" title="Volume"><svg class="ic"><use href="#i-volume"></use></svg></span>
+                            <input type="range" id="volume-slider" aria-label="Volume" min="0" max="1" step="0.05">
+                            <span class="val" id="volume-value"></span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+            <section class="box">
+                <button type="button" class="box-head section-header-collapsible" data-target="io-wrapper">
+                    <h2>File</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="io-wrapper" class="collapsible-content expanded">
+                    <div class="box-body buttons three">
+                        <button type="button" class="btn" id="save-btn" title="Save what is left as a sound" aria-label="Save what is left as a sound"><svg class="ic"><use href="#i-save"></use></svg>save</button>
+                        <button type="button" class="btn" id="open-btn" title="Open a sound" aria-label="Open a sound"><svg class="ic"><use href="#i-open"></use></svg>open</button>
+                        <button type="button" class="btn" id="reset-btn" title="Reset the app" aria-label="Reset the app"><svg class="ic"><use href="#i-again"></use></svg></button>
+                        <input type="file" id="file-input" hidden accept="audio/*">
+                    </div>
+                </div>
+            </section>
+            <section class="box" data-about>
+                <button type="button" class="box-head section-header-collapsible" data-target="about-wrapper">
+                    <h2>About</h2><svg class="ic dropdown-icon"><use href="#i-down"></use></svg>
+                </button>
+                <div id="about-wrapper" class="collapsible-content expanded">
+                    <div class="box-body about">
+                        <p>The <b>Gabor transform</b> looks at a signal through a window, a bell that slides along it, and says which frequencies are there at each moment.</p>
+                        <p>A <b>narrow</b> window knows when a note starts but not which one it is, a <b>wide</b> one the other way round. No window knows both: it is the <b>uncertainty principle</b>.</p>
+                        <p>From the spectrogram the signal can be built <b>again</b>. Cut something out before, and it is gone from the sound too.</p>
+                        <p>In the text a note is <kbd>c#1/2:0.5</kbd>: its name, octave, beats and volume. <kbd>_</kbd> is a rest, <kbd>;</kbd> starts another voice.</p>
+                        <p>With the <b>microphone</b> it works on five seconds of your voice. It never leaves this page.</p>
+                        <p><kbd>space</kbd> plays, <kbd>ctrl</kbd> + <kbd>Z</kbd> undoes.</p>
+                        <p>The <a href="https://bradwave.github.io/gabor/">first version</a> is from before this suite.</p>
+                    </div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Plots -->
+        <main class="plots-wrapper">
+            <section class="box plot-container" data-large="width-slider">
+                <div class="box-head">
+                    <h2>Signal</h2><span class="kind" id="mic-label">drag the window</span>
+                    <button type="button" class="icon-btn" id="mic-back" title="Back to the notes" aria-label="Back to the notes" hidden><svg class="ic"><use href="#i-close"></use></svg></button>
+                    <button type="button" class="icon-btn" id="mic-btn" title="Record from the microphone" aria-label="Record from the microphone" aria-pressed="false"><svg class="ic"><use href="#i-mic"></use></svg></button>
+                    <button type="button" class="icon-btn" data-play="signal" title="Play the signal" aria-label="Play the signal"><svg class="ic"><use href="#i-play"></use></svg></button>
+                </div>
+                <div class="plot-body"><canvas id="signal-canvas"></canvas></div>
+            </section>
+            <section class="box plot-container" id="spectrogram-container" data-large="width-slider denoise-slider">
+                <div class="box-head">
+                    <h2>Spectrogram</h2><span class="kind" id="tool-label"></span>
+                    <span class="readout" id="place-info"></span>
+                    <button type="button" class="icon-btn" id="undo-btn" title="Undo" aria-label="Undo" disabled><svg class="ic"><use href="#i-undo"></use></svg></button>
+                    <span class="tools" role="group" aria-label="What dragging does">
+                        <button type="button" class="icon-btn" data-tool="move" title="Move the window" aria-label="Move the window" aria-pressed="false"><svg class="ic"><use href="#i-slide"></use></svg></button>
+                        <button type="button" class="icon-btn" data-tool="write" title="Write notes" aria-label="Write notes" aria-pressed="false" data-waves><svg class="ic"><use href="#i-draw"></use></svg></button>
+                        <button type="button" class="icon-btn" data-tool="cut" title="Cut a part out" aria-label="Cut a part out" aria-pressed="false"><svg class="ic"><use href="#i-cut"></use></svg></button>
+                        <button type="button" class="icon-btn" data-tool="keep" title="Keep only a part" aria-label="Keep only a part" aria-pressed="false"><svg class="ic"><use href="#i-crop"></use></svg></button>
+                    </span>
+                </div>
+                <div class="plot-body"><canvas id="spectrogram-canvas"></canvas></div>
+            </section>
+            <section class="box plot-container" data-large="denoise-slider">
+                <div class="box-head">
+                    <h2>Built again</h2><span class="kind">from the spectrogram</span>
+                    <span class="readout" id="left-info" title="Energy that is still there"></span>
+                    <button type="button" class="icon-btn" data-play="again" title="Play what is left" aria-label="Play what is left"><svg class="ic"><use href="#i-play"></use></svg></button>
+                </div>
+                <div class="plot-body"><canvas id="again-canvas"></canvas></div>
+            </section>
+        </main>
+    </div>
+
+    <script src="../shared/plane.js"></script>
+    <script src="../shared/mic.js"></script>
+    <script src="js/score.js"></script>
+    <script src="js/transform.js"></script>
+    <script src="js/main.js"></script>
+</body>
+
+</html>
