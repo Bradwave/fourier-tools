@@ -13,34 +13,38 @@ share.link = () => `${share.curve()}&n=${state.terms}`;
 share.curve = () => 'curve=' + curveToAddress(points);
 
 let points = [];    // the drawing
+let fine = [];      // the same with more points: only to look at, the coefficients do not use them
 let all = [];       // its coefficients
 let list = [];      // those in use
 let line = [];      // what they draw
+let wound = null;   // the drawing wound n times, until n or the drawing change
 let sketch = null;  // the line being drawn
 let drawing = false;
 let chosen = 1, lit = null; // the n of the winding, and the one under the pointer
 
 // The points of one of the drawings, ten for each Bézier curve, with y going up
-function example(name) {
+function example(name, each = 10) {
     const p = DRAWINGS[name].split(' ').map(pair => pair.split(',').map(Number)), result = [];
     for (let i = 0; i + 3 < p.length; i += 3) {
-        for (let k = 0; k < 10; k++) {
-            const t = k / 10, u = 1 - t;
+        for (let k = 0; k < each; k++) {
+            const t = k / each, u = 1 - t;
             result.push([0, 1].map(c => (c ? -1 : 1) * (u ** 3 * p[i][c] + 3 * u * u * t * p[i + 1][c] + 3 * u * t * t * p[i + 2][c] + t ** 3 * p[i + 3][c])));
         }
     }
     return result;
 }
 
-// In the middle, and as large as the plane
-function centred(line) {
+// In the middle, and as large as the plane. `like` is moved in the same way
+function centred(line, like = line) {
     const [x, y] = [0, 1].map(c => line.map(p => p[c])).map(v => [Math.min(...v), Math.max(...v)]);
     const scale = 2 * SIZE / Math.max(x[1] - x[0], y[1] - y[0], 1e-9);
-    return line.map(p => [(p[0] - (x[0] + x[1]) / 2) * scale, (p[1] - (y[0] + y[1]) / 2) * scale]);
+    return like.map(p => [(p[0] - (x[0] + x[1]) / 2) * scale, (p[1] - (y[0] + y[1]) / 2) * scale]);
 }
 
-function load(line) {
+function load(line, finer = line) {
     points = evenly(centred(line), POINTS);
+    fine = evenly(centred(line, finer), 8 * POINTS);
+    wound = null;
     all = coefficients(points, MOST);
     chosen = all.slice(1).reduce((a, b) => b.r > a.r ? b : a).n;
     if (near) closer(true);
@@ -95,7 +99,7 @@ const plot = plane($('plane-canvas'), {
             }
             return;
         }
-        if (state.drawing) trail(ctx, points.map(p.at), C.thumb, 1.5, true);
+        if (state.drawing) trail(ctx, fine.map(p.at), C.thumb, 1.5, true);
         const tip = p.at(chain(list, time.t).at(-1)), now = Math.ceil(time.t / TURN * line.length);
         trail(ctx, line.map(p.at), fade(C.ink, 0.18), 2, true);
         trail(ctx, [...line.slice(0, now).map(p.at), tip], C.ink, 2.5);
@@ -131,11 +135,13 @@ const winding = plane($('winding-canvas'), {
     grid: () => state.grid,
     draw(ctx, p) {
         const n = lit ?? chosen, colour = colourOf(n);
-        const wound = points.map(([x, y], k) => {
-            const a = -TURN * n * k / points.length, c = Math.cos(a), s = Math.sin(a);
-            return [x * c - y * s, x * s + y * c];
-        });
-        trail(ctx, wound.map(p.at), fade(C.ink, 0.45), 1.2, true);
+        if (wound?.n !== n) {
+            wound = { n, line: fine.map(([x, y], k) => {
+                const a = -TURN * n * k / fine.length, c = Math.cos(a), s = Math.sin(a);
+                return [x * c - y * s, x * s + y * c];
+            }) };
+        }
+        trail(ctx, wound.line.map(p.at), fade(C.ink, 0.45), 1.2, true);
         const centre = p.at(centreOf(all.find(term => term.n === n)));
         arrow(ctx, p.at([0, 0]), centre, fade(colour, 0.5), 2, 10);
         // Faint those that are not among the terms, as in the bars; the slower ones are on top
@@ -267,11 +273,12 @@ $('examples').addEventListener('change', e => {
     state.example = e.target.value;
     state.points = null;
     draw(false);
-    load(example(state.example));
+    load(example(state.example), example(state.example, 40));
     time.t = 0;
     save();
 });
 
-load(state.example ? example(state.example) : state.points);
+if (state.example) load(example(state.example), example(state.example, 40));
+else load(state.points);
 timeButtons();
 time.play(!matchMedia('(prefers-reduced-motion: reduce)').matches);
