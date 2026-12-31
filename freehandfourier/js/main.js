@@ -162,7 +162,7 @@ const bars = sheet($('sizes-canvas'), (ctx, w, h) => {
     ctx.textAlign = 'left';
     trail(ctx, [[0, foot + 0.5], [w, foot + 0.5]], C.thumb, 1);
     const { r } = all.find(term => term.n === n);
-    $('sizes-info').textContent = `|c| = ${r.toFixed(3)}`;
+    $('sizes-info').textContent = (bars.canvas.closest('.full') ? minus(`n = ${n}, `) : '') + `|c| = ${r.toFixed(3)}`;
 });
 const barAt = e => limit(Math.floor((bars.at(e)[0] - 8) / (bars.w - 16) * (2 * reach() + 1)) - reach(), -reach(), reach());
 bars.canvas.addEventListener('pointerdown', e => {
@@ -176,6 +176,14 @@ bars.canvas.addEventListener('pointermove', e => {
     else lit = barAt(e);
     redraw();
 });
+// One n at a time, for the full screen
+for (const [id, by] of [['less-btn', -1], ['more-btn', 1]]) {
+    $(id).addEventListener('click', () => {
+        chosen = limit(chosen + by, -reach(), reach());
+        lit = null;
+        redraw();
+    });
+}
 bars.canvas.addEventListener('pointerleave', () => { lit = null; redraw(); });
 
 /* ---- Controls ---- */

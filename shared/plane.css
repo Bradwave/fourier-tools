@@ -114,7 +114,7 @@
         flex: 1;
     }
 
-    #sizes-info {
+    .plot-container:not(.full) #sizes-info {
         display: none;
     }
 

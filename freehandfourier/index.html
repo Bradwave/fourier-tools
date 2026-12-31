@@ -86,20 +86,22 @@
                 <div class="plot-body"><canvas id="plane-canvas"></canvas></div>
             </section>
             <div class="pair">
-            <section class="box plot-container">
+            <section class="box plot-container" data-full="sizes-body less-btn more-btn terms-slider">
                 <div class="box-head">
                     <h2>Winding</h2><span class="kind">the drawing wound n times</span>
                     <span class="readout" id="winding-info"></span>
+                    <button type="button" class="icon-btn only-full" id="less-btn" title="The n before" aria-label="The n before"><svg class="ic"><use href="#i-minus"></use></svg></button>
+                    <button type="button" class="icon-btn only-full" id="more-btn" title="The next n" aria-label="The next n"><svg class="ic"><use href="#i-plus"></use></svg></button>
                     <button type="button" class="icon-btn" data-zoom="reset" title="Back to the start" aria-label="Back to the start"><svg class="ic"><use href="#i-center"></use></svg></button>
                 </div>
                 <div class="plot-body"><canvas id="winding-canvas"></canvas></div>
             </section>
-            <section class="box plot-container">
+            <section class="box plot-container" data-full="less-btn more-btn terms-slider">
                 <div class="box-head">
                     <h2>Coefficients</h2><span class="kind">by n · click to wind</span>
                     <span class="readout" id="sizes-info"></span>
                 </div>
-                <div class="plot-body"><canvas id="sizes-canvas"></canvas></div>
+                <div class="plot-body" id="sizes-body"><canvas id="sizes-canvas"></canvas></div>
             </section>
             </div>
         </main>
