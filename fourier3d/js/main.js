@@ -54,7 +54,6 @@ const state = {
     gizmoHits: [],
     viewRI: { panX: 0, panY: 0, scale: 1.8, isPanning: false, hasInteracted: false },
     lastMouse: { x: 0, y: 0 },
-    isFocusMode: false,
     showSurface: false,
     showGizmo: true,
     showPlane: true,
@@ -150,16 +149,6 @@ function syncGlobalControls() {
     if (elements.fftSamplingSlider) elements.fftSamplingSlider.value = state.fftSampling;
     if (elements.fftSmoothingToggle) elements.fftSmoothingToggle.checked = state.fftSmoothing;
 
-    if (state.isFocusMode) {
-        document.body.classList.add('focus-mode');
-        const icon = document.getElementById('focus-icon');
-        if (icon) icon.setAttribute('href', '#i-unfull');
-    } else {
-        document.body.classList.remove('focus-mode');
-        const icon = document.getElementById('focus-icon');
-        if (icon) icon.setAttribute('href', '#i-full');
-    }
-
     if (state.isSidebarCollapsed) {
         document.body.classList.add('sidebar-collapsed');
     } else {
@@ -208,7 +197,6 @@ function saveState() {
         showGizmo: state.showGizmo,
         showPlane: state.showPlane,
         viewAbs: state.viewAbs,
-        isFocusMode: state.isFocusMode,
         isSidebarCollapsed: state.isSidebarCollapsed,
         collapsedSections: Array.from(document.querySelectorAll('.collapsible-content')).filter(el => !el.classList.contains('expanded')).map(el => el.id)
     };
@@ -240,7 +228,6 @@ function loadState() {
             if (parsed.viewRI) state.viewRI = parsed.viewRI;
             if (parsed.viewAbs) state.viewAbs = parsed.viewAbs;
             if (parsed.isSidebarCollapsed !== undefined) state.isSidebarCollapsed = parsed.isSidebarCollapsed;
-            if (parsed.isFocusMode !== undefined) state.isFocusMode = parsed.isFocusMode;
 
             // Restore Collapsed Sections
             if (parsed.collapsedSections && Array.isArray(parsed.collapsedSections)) {
@@ -260,14 +247,6 @@ function loadState() {
         } catch (e) { console.error(e); }
     }
 }
-
-window.toggleFocusMode = () => {
-    document.body.classList.toggle('focus-mode');
-    state.isFocusMode = document.body.classList.contains('focus-mode');
-    const icon = document.getElementById('focus-icon');
-    if (icon) icon.setAttribute('href', state.isFocusMode ? '#i-unfull' : '#i-full');
-    saveState();
-};
 
 // ... UI Helpers ...
 // ... UI Helpers ...

@@ -13,7 +13,7 @@ The other three are new versions of older projects, which are still where they w
 - [`trigonopoly/`](trigonopoly/) — trigonometric polynomials as rotating points ([first version](https://github.com/Bradwave/trigonopoly))
 - [`complexp/`](complexp/) — the Taylor series of the complex exponential ([first version](https://github.com/Bradwave/complexp))
 
-The look they have in common (colours, fonts, icons, light and dark theme) is in [`shared/`](shared/).
+The look they have in common (colours, fonts, icons, light and dark theme) is in [`shared/`](shared/). Phones, fingers, full screen and loading are in `view.js` and `view.css`, the same files as in stuff, motus and drawingfourier.
 
 Live index: [bradwave.github.io/fourier-tools](https://bradwave.github.io/fourier-tools/).
 A newer unified version of the signal tools lives in [Signal Lab](https://labs.matephis.com/signal-lab/) (`Bradwave/labs`).

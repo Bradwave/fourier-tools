@@ -8,11 +8,13 @@
     <title>Time-Frequency</title>
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
     <link rel="stylesheet" href="../shared/style.css">
+    <link rel="stylesheet" href="../shared/view.css">
+    <script src="../shared/view.js"></script>
     <link rel="stylesheet" href="../shared/dropdown.css">
     <link rel="stylesheet" href="css/style.css">
 </head>
 
-<body>
+<body data-full>
     <script src="../shared/ui.js" data-tool="timefreq"></script>
 
     <div class="app-container">
@@ -141,7 +143,7 @@
                 </div>
             </section>
 
-            <section class="box">
+            <section class="box" data-about>
                 <button type="button" class="box-head section-header-collapsible" data-target="about-wrapper">
                     <h2>About</h2><svg class="ic dropdown-icon collapsed"><use href="#i-down"></use></svg>
                 </button>
